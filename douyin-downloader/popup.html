@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Douyin Downloader</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <strong>Douyin Downloader</strong>
+    <span id="count">0 mục</span>
+  </header>
+
+  <div id="notice" class="notice" hidden></div>
+
+  <div class="row">
+    <button id="scroll">⇣ Tự cuộn để lấy hết</button>
+    <button id="clear" class="ghost">Xóa danh sách</button>
+  </div>
+  <div class="row">
+    <input id="filter" type="search" placeholder="Lọc theo mô tả / tác giả..." />
+  </div>
+  <div class="row">
+    <label><input id="all" type="checkbox" /> Chọn tất cả (đang lọc)</label>
+    <input id="folder" type="text" value="Douyin" title="Thư mục con trong Downloads" />
+  </div>
+
+  <ul id="list"></ul>
+
+  <footer>
+    <button id="download" class="primary">Tải đã chọn (0)</button>
+    <button id="cancel" class="ghost">Hủy hàng đợi</button>
+    <div id="status"></div>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

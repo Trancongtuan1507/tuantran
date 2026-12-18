@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        { "header": "Referer", "operation": "set", "value": "https://www.douyin.com/" }
+      ]
+    },
+    "condition": {
+      "requestDomains": ["douyinvod.com", "douyinpic.com", "douyincdn.com", "zjcdn.com", "amemv.com", "bytecdn.cn"],
+      "resourceTypes": ["media", "image", "xmlhttprequest", "other"]
+    }
+  }
+]

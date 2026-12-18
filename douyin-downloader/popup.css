@@ -1,0 +1,29 @@
+:root { --bg: #fff; --fg: #161823; --muted: #6b6f7b; --line: #e5e6eb; --accent: #fe2c55; --hover: #f5f5f7; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161823; --fg: #f1f1f2; --muted: #9a9ca6; --line: #2f313b; --hover: #22242f; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; width: 420px; font: 13px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+header, .row, footer { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
+header { justify-content: space-between; border-bottom: 1px solid var(--line); font-size: 14px; }
+#count { color: var(--muted); }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--hover); color: var(--fg); border-radius: 6px; padding: 6px 10px; font: inherit; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; flex: 1; }
+button.ghost { background: transparent; }
+button:disabled { opacity: .5; cursor: default; }
+#scroll { flex: 1; }
+input[type=search], input[type=text] { flex: 1; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; }
+#folder { flex: 0 0 120px; }
+label { display: flex; gap: 6px; align-items: center; flex: 1; }
+#list { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#list li { display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+#list li:hover { background: var(--hover); }
+#list img { width: 40px; height: 54px; object-fit: cover; border-radius: 4px; background: var(--line); flex: none; }
+#list .meta { min-width: 0; flex: 1; }
+#list .desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#list .sub { color: var(--muted); font-size: 12px; }
+#list button.dl { flex: none; padding: 4px 10px; }
+.empty { padding: 24px 12px; text-align: center; color: var(--muted); }
+footer { flex-wrap: wrap; }
+#status { width: 100%; color: var(--muted); font-size: 12px; }
+.notice { margin: 8px 12px; padding: 8px; border-radius: 6px; background: var(--hover); color: var(--muted); }
