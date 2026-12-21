@@ -123,8 +123,7 @@ function createCore(A) {
       var token = A.uid() + A.uid() + A.uid();
       try { tokSweep(); } catch (e) { }
       tokPut(token, u.id);
-      log(u, 'Đăng nhập', 'NhanVien', u.id, '');
-      A.flush();
+      A.lock(function () { log(u, 'Đăng nhập', 'NhanVien', u.id, ''); A.flush(); });
       return { token: token, user: pub(u) };
     },
     session: function (token) { return { user: pub(sessionUser(token)) }; },

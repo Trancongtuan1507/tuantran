@@ -340,3 +340,4 @@ body.modal-open{overflow:hidden}
 
 .ph-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
 .btn.busy{opacity:.6;pointer-events:none}
+.mm-ver{text-align:center;font-size:11px;color:var(--mut,#999);margin-top:8px}

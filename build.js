@@ -6,7 +6,7 @@ const pages = ['dashboard', 'lichhen', 'hoadon', 'donthue', 'dothue', 'khachhang
 const js = ['shared/schema.js', 'shared/core.js', 'shared/alerts.js', 'client/local-backend.js', 'client/util.js', 'client/ui.js', 'client/domain.js', 'client/main.js', 'client/photos.js', 'client/notify.js',
   ...pages.map(p => `client/pages/${p}.js`), 'client/seed.js'].map(f => `/* ---- ${f} ---- */\n` + r(f)).join('\n');
 const b64 = (f, t) => JSON.stringify(`data:${t};base64,` + fs.readFileSync(path.join(__dirname, 'assets', f)).toString('base64'));
-const jsx = js.replace("'__LOGO_SM__'", () => b64('icon-120.png', 'image/png')).replace("'__LOGO_LG__'", () => b64('icon-512.jpg', 'image/jpeg'));
+const jsx = js.replace("'__LOGO_SM__'", () => b64('icon-120.png', 'image/png')).replace("'__LOGO_LG__'", () => b64('icon-512.jpg', 'image/jpeg')).replace("'__BUILD__'", () => JSON.stringify(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 16).replace('T', ' ')));
 if (/<\/script/i.test(jsx)) throw new Error('Mã JS chứa </script> – sẽ làm hỏng trang');
 const html = r('client/index.html').replace('/*STYLES*/', () => r('client/styles.css')).replace('/*SCRIPTS*/', () => jsx);
 const gs = ['server/tools.js', 'shared/schema.js', 'shared/core.js', 'shared/alerts.js', 'server/server.js'].map(f => `/* ---- ${f} ---- */\n` + r(f)).join('\n');

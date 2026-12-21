@@ -50,7 +50,7 @@ function showLogin(msg) {
   $('#lp').onkeydown = e => { if (e.key === 'Enter') go(); };
   $$('[data-u]').forEach(b => b.onclick = () => { $('#lu').value = b.dataset.u; $('#lp').value = '123456'; go(); });
 }
-const LOGO_SM = '__LOGO_SM__', LOGO_LG = '__LOGO_LG__';
+const LOGO_SM = '__LOGO_SM__', LOGO_LG = '__LOGO_LG__', BUILD = '__BUILD__';
 const logoSVG = () => `<img class="logo" src="${LOGO_SM}" alt="Ngân Kiều Clothing">`;
 
 async function loadAll() {
@@ -107,7 +107,7 @@ ACT.moreMenu = () => {
     title: esc(S.set.tenTiem), size: 'sm', cls: 'sheet',
     body: `<div class="mm-user">${avatar(S.user.ten, S.user.mau, 'lg')}<div class="grow"><b>${esc(S.user.ten)}</b><small>${esc(roleName(S.user.vaiTro))}</small></div><button class="btn sm" id="mmAcc">${t('Tài khoản')}</button></div>
       <div class="mm-grid">${items.map(([k, l]) => `<a href="#${k}" class="mm-a ${S.page === k ? 'on' : ''}" data-page="${k}"><span class="mm-ic c-${k}">${icon(k)}</span><span>${esc(t(l))}</span>${navBadge(k)}</a>`).join('')}</div>
-      <div class="mm-foot">${isStandalone() ? '' : '<button class="btn sm" data-act="installApp">📲 Cài app ra màn hình chính</button>'}<button class="btn sm ghost" id="mmLang">${S.lang === 'vi' ? 'English' : 'Tiếng Việt'}</button></div>`
+      <div class="mm-foot">${isStandalone() ? '' : '<button class="btn sm" data-act="installApp">📲 Cài app ra màn hình chính</button>'}<button class="btn sm ghost" id="mmLang">${S.lang === 'vi' ? 'English' : 'Tiếng Việt'}</button></div><div class="mm-ver">Phiên bản ${BUILD}</div>`
   });
   m.querySelectorAll('[data-page]').forEach(a => a.addEventListener('click', () => m.close()));
   m.querySelector('#mmAcc').onclick = () => { m.close(); userMenu(); };

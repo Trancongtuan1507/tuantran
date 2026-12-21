@@ -250,8 +250,7 @@ function createCore(A) {
       var token = A.uid() + A.uid() + A.uid();
       try { tokSweep(); } catch (e) { }
       tokPut(token, u.id);
-      log(u, 'Đăng nhập', 'NhanVien', u.id, '');
-      A.flush();
+      A.lock(function () { log(u, 'Đăng nhập', 'NhanVien', u.id, ''); A.flush(); });
       return { token: token, user: pub(u) };
     },
     session: function (token) { return { user: pub(sessionUser(token)) }; },
@@ -517,7 +516,11 @@ function SheetsAdapter_() {
 
   function ensureRows(sh, n) {
     var have = sh.getMaxRows();
-    if (have < n) sh.insertRowsAfter(have, Math.max(n - have, 200));
+    if (have < n) {
+      var add = Math.max(n - have, 200);
+      sh.insertRowsAfter(have, add);
+      sh.getRange(have + 1, 1, add, sh.getMaxColumns()).setNumberFormat('@'); /* giữ dạng chữ: SĐT không mất số 0, giờ không bị đổi */
+    }
   }
 
   function ensureSheet(t) {
@@ -559,7 +562,7 @@ function SheetsAdapter_() {
         var k = head[c];
         if (!types[k]) continue;
         var v = data[i][c];
-        if (v instanceof Date) v = Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+        if (v instanceof Date) v = Utilities.formatDate(v, tz, /^gio/.test(k) ? 'HH:mm' : (k === 'luc' || k === 'taoLuc') ? "yyyy-MM-dd'T'HH:mm:ss" : 'yyyy-MM-dd');
         r[k] = coerceValue(types[k], v);
       }
       rows.push(r);
@@ -632,8 +635,9 @@ function SheetsAdapter_() {
       var file;
       try { file = photoFolder_().createFile(blob); }
       catch (e) { throw new Error('Chưa cấp quyền Google Drive để lưu ảnh. Chủ tiệm mở Apps Script, chọn hàm capQuyen rồi bấm ▶ Chạy và cho phép (' + e.message + ')'); }
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1200';
+      try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
+      catch (e) { try { file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); } catch (e2) { } }
+      return 'https://lh3.googleusercontent.com/d/' + file.getId() + '=w1200';
     },
     notify: function (action) {
       var has = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'notifyJob'; });
@@ -660,11 +664,14 @@ function notifyJob() {
   var hour = +Utilities.formatDate(new Date(), tz, 'H');
   var set = notifySettings_();
   var hours = String(set.gioThongBao || '').split(/[^0-9]+/).filter(String).map(Number);
-  if (hours.indexOf(hour) < 0) return;
-  var key = 'sent_' + Utilities.formatDate(new Date(), tz, 'yyyyMMddH'), props = PropertiesService.getScriptProperties();
-  if (props.getProperty(key)) return;
+  var props = PropertiesService.getScriptProperties(), day = Utilities.formatDate(new Date(), tz, 'yyyyMMdd');
+  /* lịch chạy mỗi giờ có thể lệch → giờ trước chưa gửi thì gửi bù */
+  var due = [hour, hour - 1].filter(function (h) { return h >= 0 && hours.indexOf(h) >= 0 && !props.getProperty('sent_' + day + h); });
+  if (!due.length) return;
   notifySend_(false);
-  props.setProperty(key, '1');
+  due.forEach(function (h) { props.setProperty('sent_' + day + h, '1'); });
+  var all = props.getProperties(), cut = Utilities.formatDate(new Date(Date.now() - 3 * 864e5), tz, 'yyyyMMdd');
+  Object.keys(all).forEach(function (k) { if (k.indexOf('sent_') === 0 && k.slice(5, 13) < cut) props.deleteProperty(k); });
 }
 function notifySettings_() {
   var A = SheetsAdapter_(), m = {};
@@ -688,8 +695,9 @@ function notifySend_(test) {
     sent.push('email');
   }
   if (set.tgToken && set.tgChatId) {
-    UrlFetchApp.fetch('https://api.telegram.org/bot' + set.tgToken + '/sendMessage', { method: 'post', payload: { chat_id: set.tgChatId, text: text }, muteHttpExceptions: true });
-    sent.push('Telegram');
+    var tr = UrlFetchApp.fetch('https://api.telegram.org/bot' + set.tgToken + '/sendMessage', { method: 'post', payload: { chat_id: set.tgChatId, text: text.slice(0, 4000) }, muteHttpExceptions: true });
+    if (tr.getResponseCode() === 200) sent.push('Telegram');
+    else if (test) throw new Error('Telegram báo lỗi (kiểm tra Token / Chat ID): ' + tr.getContentText().slice(0, 200));
   }
   if (test && !sent.length) throw new Error('Chưa nhập email hoặc Telegram để nhận thông báo.');
   return { sent: list.length, kenh: sent };

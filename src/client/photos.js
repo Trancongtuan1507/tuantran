@@ -109,3 +109,10 @@ function editPhotos(id) {
   };
 }
 ACT.editPhotos = el => editPhotos(el.dataset.id);
+
+/* Ảnh vừa tải lên Drive có thể chưa xem được ngay → thử lại 2 lần */
+document.addEventListener('error', e => {
+  const im = e.target; if (!(im instanceof HTMLImageElement) || !/googleusercontent|drive\.google/.test(im.src)) return;
+  const n = +(im.dataset.retry || 0); if (n >= 2) return;
+  im.dataset.retry = n + 1; const src = im.src; setTimeout(() => { im.src = src.replace(/([?&])r=\d+/, '') + (src.includes('?') ? '&' : '?') + 'r=' + Date.now(); }, 2000 * (n + 1));
+}, true);
