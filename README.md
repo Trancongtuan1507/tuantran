@@ -33,21 +33,17 @@ Webapp chạy trên **Google Sheets + Google Apps Script** (miễn phí, không 
 ## Dùng thử ngay
 Mở file `dist/demo.html` bằng trình duyệt (điện thoại hoặc máy tính). Dữ liệu mẫu lưu trên chính trình duyệt đó. Tài khoản: `admin`, `letan`, `mai` – mật khẩu `123456`.
 
-## Cài đặt bản thật trên Google Sheets
-1. Tạo một Google Sheet mới (đặt tên ví dụ "Ngân Kiều Clothing – Dữ liệu").
-2. Vào **Tiện ích mở rộng → Apps Script**.
-3. Xoá nội dung `Code.gs`, dán toàn bộ nội dung file `dist/apps-script/Code.gs`.
-4. Bấm **+ → HTML**, đặt tên `Index`, dán nội dung `dist/apps-script/Index.html`.
-5. Bấm biểu tượng bánh răng **Cài đặt dự án** → bật "Hiển thị tệp kê khai appsscript.json", mở file đó và dán nội dung `dist/apps-script/appsscript.json`.
-6. Chọn hàm **`setup`** → **Chạy** → cấp quyền. Hàm sẽ tạo các trang tính và tài khoản `admin` / `123456`.
-7. **Triển khai → Tùy chọn triển khai mới → Ứng dụng web**: "Thực thi với tư cách: Tôi", "Ai có quyền truy cập: Bất kỳ ai". Copy đường link.
-8. Mở link trên điện thoại → đăng nhập `admin` / `123456` → **đổi mật khẩu ngay** (bấm tên ở góc / menu Thêm → Tài khoản) → vào Cài đặt sửa thông tin tiệm, thêm nhân viên, nhập kho đồ.
-   Trên điện thoại: mở link bằng Safari/Chrome → Chia sẻ → **Thêm vào màn hình chính** để dùng như app.
+## Cài đặt bản thật trên Google Sheets (khoảng 5 phút)
+1. Mở file Google Sheet của tiệm → **Tiện ích mở rộng → Apps Script**.
+2. File **Code.gs**: xoá hết, dán toàn bộ `dist/apps-script/Code.gs` → Ctrl+S.
+3. Bấm **＋ → HTML**, đặt tên `Index` → xoá hết, dán toàn bộ `dist/apps-script/Index.html` → Ctrl+S.
+4. **Triển khai → Tùy chọn triển khai mới → ⚙ Ứng dụng web**: "Thực thi với tư cách: **Tôi**", "Ai có quyền truy cập: **Bất kỳ ai**" → **Triển khai** → **Cho phép truy cập** (nếu hiện "Google chưa xác minh": Nâng cao → Đi tới … → Cho phép).
+5. Mở **đường link ứng dụng web** vừa nhận → lần đầu app tự tạo các trang tính và tài khoản **admin / 123456** → đăng nhập và **đổi mật khẩu ngay**.
+6. Trên điện thoại: mở link → Chia sẻ / ⋮ → **Thêm vào màn hình chính**.
 
-**Đã cài bản cũ?** Dán lại 3 file mới, chạy lại hàm `setup` một lần (thêm cột mới và **cấp thêm quyền** Drive để lưu ảnh, Gmail để gửi nhắc việc), rồi Triển khai → Quản lý triển khai → Phiên bản mới.
-
-Quên mật khẩu admin: trong Apps Script chạy hàm `resetAdminPassword` (đặt lại về `123456`).
-Mỗi lần sửa code: Triển khai → Quản lý triển khai → sửa → Phiên bản mới.
+Không cần dán `appsscript.json` hay chạy `setup` bằng tay (giờ Việt Nam đã cài sẵn trong code). Hàm `setup` vẫn còn nếu muốn chạy lại.
+Cập nhật bản mới: dán đè 2 file → **Triển khai → Quản lý triển khai → ✏ → Phiên bản mới → Triển khai** (link giữ nguyên, cột mới tự thêm, dữ liệu cũ giữ nguyên).
+Quên mật khẩu admin: trong Apps Script chọn hàm `resetAdminPassword` → Chạy (đặt lại về `123456`).
 
 ## Cấu trúc mã nguồn
 - `src/shared/` – lược đồ bảng và nghiệp vụ dùng chung cho máy chủ và bản demo

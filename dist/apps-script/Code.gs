@@ -433,7 +433,10 @@ function alertsDigest(list, shop, td) {
 /* ---- server/server.js ---- */
 /* ===== Google Apps Script: webapp + Google Sheets làm cơ sở dữ liệu ===== */
 
+var TZ_ = 'Asia/Ho_Chi_Minh';
+
 function doGet() {
+  autoSetup_();
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Ngân Kiều Clothing – Quản lý tiệm')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
@@ -460,7 +463,7 @@ function apiCall(fn, argsJson) {
 
 function SheetsAdapter_() {
   var ss = SpreadsheetApp.getActive();
-  var tz = Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh';
+  var tz = TZ_;
   var C = {};
 
   function ensureCols(sh, n) {
@@ -603,7 +606,7 @@ function photoFolder_() {
 
 /* ===== Thông báo nhắc việc: chạy mỗi giờ, gửi vào các giờ cài trong Cài đặt ===== */
 function notifyJob() {
-  var tz = Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh';
+  var tz = TZ_;
   var hour = +Utilities.formatDate(new Date(), tz, 'H');
   var set = notifySettings_();
   var hours = String(set.gioThongBao || '').split(/[^0-9]+/).filter(String).map(Number);
@@ -619,7 +622,7 @@ function notifySettings_() {
   return m;
 }
 function notifySend_(test) {
-  var A = SheetsAdapter_(), set = notifySettings_(), tz = Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh';
+  var A = SheetsAdapter_(), set = notifySettings_(), tz = TZ_;
   var now = new Date(), td = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
   var nowMin = (+Utilities.formatDate(now, tz, 'H')) * 60 + (+Utilities.formatDate(now, tz, 'm'));
   var tables = {};
@@ -642,8 +645,16 @@ function notifySend_(test) {
   return { sent: list.length, kenh: sent };
 }
 
-/** Chạy 1 lần: tạo đủ các sheet, cài đặt mặc định và tài khoản admin / 123456. */
-function setup() {
+/** Lần đầu mở web app: tự tạo sheet + tài khoản admin nếu chưa có (không cần chạy setup bằng tay). */
+function autoSetup_() {
+  var ss = SpreadsheetApp.getActive();
+  if (ss.getSheetByName(SCHEMA.CaiDat[0]) && ss.getSheetByName(SCHEMA.NhanVien[0])) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try { if (!ss.getSheetByName(SCHEMA.CaiDat[0]) || !ss.getSheetByName(SCHEMA.NhanVien[0])) setup(true); } finally { lock.releaseLock(); }
+}
+
+/** Tạo đủ các sheet, cài đặt mặc định và tài khoản admin / 123456. Chạy lại an toàn: không xoá dữ liệu. */
+function setup(silent) {
   var A = SheetsAdapter_();
   var core = createCore(A);
   Object.keys(SCHEMA).forEach(function (t) { A.rows(t); });
@@ -665,7 +676,7 @@ function setup() {
   A.flush();
   var s1 = SpreadsheetApp.getActive().getSheets()[0];
   if (s1 && s1.getName().match(/^(Sheet|Trang tính)\s*1$/) && s1.getLastRow() === 0) SpreadsheetApp.getActive().deleteSheet(s1);
-  try { SpreadsheetApp.getUi().alert('Đã khởi tạo xong! Tài khoản: admin / 123456 (nhớ đổi mật khẩu).'); } catch (e) {}
+  if (silent !== true) { try { SpreadsheetApp.getUi().alert('Đã khởi tạo xong! Tài khoản: admin / 123456 (nhớ đổi mật khẩu).'); } catch (e) {} }
 }
 
 function resetAdminPassword() {
