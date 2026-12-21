@@ -161,6 +161,12 @@ const curTab = (key, def) => S.ui[key] || def;
 const kpi = (label, value, sub = '', cls = '', ic = '') => `<div class="kpi ${cls}">${ic ? `<span class="kpi-ic">${icon(ic)}</span>` : ''}<div class="kpi-l">${esc(t(label))}</div><div class="kpi-v">${value}</div>${sub ? `<div class="kpi-s">${sub}</div>` : ''}</div>`;
 const card = (title, body, extra = '', cls = '') => `<div class="card ${cls}">${title ? `<div class="card-h"><h3>${title}</h3>${extra}</div>` : ''}${body}</div>`;
 
+/* iPhone mở từ màn hình chính (chế độ app): chừa chỗ thanh home ở đáy */
+(function () {
+  const ios = /iPhone|iPod/.test(navigator.userAgent);
+  const fit = () => { if (ios && (navigator.standalone === true || window.innerHeight >= screen.height - 80)) document.documentElement.classList.add('ios-app'); };
+  fit(); window.addEventListener('resize', fit);
+})();
 async function boot() {
   const tk = localStorage.getItem('mk_token');
   if (!IS_GAS) {

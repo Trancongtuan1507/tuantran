@@ -437,10 +437,13 @@ var TZ_ = 'Asia/Ho_Chi_Minh';
 
 function doGet() {
   autoSetup_();
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Ngân Kiều Clothing – Quản lý tiệm')
+  var out = HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Ngân Kiều')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  // Cho phép "Thêm vào màn hình chính" mở như app (không thanh địa chỉ Safari / Chrome)
+  ['apple-mobile-web-app-capable', 'mobile-web-app-capable'].forEach(function (k) { try { out.addMetaTag(k, 'yes'); } catch (e) {} });
+  return out;
 }
 
 function onOpen() {
