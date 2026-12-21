@@ -12,7 +12,7 @@ function photoStrip(key, list, { edit = true, empty = '' } = {}) {
 function phInner(key, edit, empty) {
   const l = PH[key] || [];
   return l.map((p, i) => thumbHTML(p, i, key, edit)).join('') +
-    (edit ? `<label class="ph-add" title="Chụp / chọn ảnh"><svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><span>Chụp ảnh</span><input type="file" accept="image/*" multiple data-phin="${esc(key)}" hidden></label>` : (l.length ? '' : `<span class="ph-empty">${empty || 'Chưa có ảnh'}</span>`));
+    (edit ? `<label class="ph-add" title="Chụp / chọn ảnh"><svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><span>Chụp ảnh</span><input type="file" accept="image/*" multiple data-phin="${esc(key)}" class="ph-in"></label>` : (l.length ? '' : `<span class="ph-empty">${empty || 'Chưa có ảnh'}</span>`));
 }
 function phRefresh(key) {
   $$(`[data-ph="${CSS.escape(key)}"]`).forEach(el => { el.innerHTML = phInner(key, !!el.dataset.edit); });

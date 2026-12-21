@@ -31,8 +31,31 @@ function createCore(A) {
   function pub(u) { return { id: u.id, ten: u.ten, vaiTro: u.vaiTro, mau: u.mau }; }
   function clone(o) { var c = {}; for (var k in o) c[k] = o[k]; return c; }
 
+  /* Phiên đăng nhập: giữ 60 ngày (bộ nhớ đệm + lưu bền trong ScriptProperties nếu có) */
+  var KEEP_MS = 60 * 864e5;
+  function tokGet(t) {
+    var id = A.cacheGet('tk_' + t);
+    if (id || !A.propGet) return id;
+    var v = A.propGet('tk_' + t);
+    if (!v) return null;
+    var p = String(v).split('|');
+    if (+p[1] < Date.now()) { A.propDel('tk_' + t); return null; }
+    if (+p[1] - Date.now() < KEEP_MS - 864e5) A.propPut('tk_' + t, p[0] + '|' + (Date.now() + KEEP_MS));
+    return p[0];
+  }
+  function tokPut(t, id) {
+    A.cachePut('tk_' + t, id, TOKEN_TTL);
+    if (A.propPut) A.propPut('tk_' + t, id + '|' + (Date.now() + KEEP_MS));
+  }
+  function tokDel(t) { A.cacheDel('tk_' + t); if (A.propDel) A.propDel('tk_' + t); }
+  function tokSweep() {
+    if (!A.propAll) return;
+    var all = A.propAll(), now = Date.now();
+    Object.keys(all).forEach(function (k) { if (k.indexOf('tk_') === 0 && +String(all[k]).split('|')[1] < now) A.propDel(k); });
+  }
+
   function sessionUser(token) {
-    var id = token && A.cacheGet('tk_' + token);
+    var id = token && tokGet(token);
     if (!id) throw new Error('AUTH: Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
     var u = A.rows('NhanVien').filter(function (r) { return r.id === id; })[0];
     if (!u || u.trangThai === 'Nghỉ') throw new Error('AUTH: Tài khoản không còn hoạt động.');
@@ -98,13 +121,14 @@ function createCore(A) {
       if (!u || u.matKhauHash !== hashPw(u.id, password)) throw new Error('Sai tên đăng nhập hoặc mật khẩu.');
       if (u.trangThai === 'Nghỉ') throw new Error('Tài khoản đã ngừng hoạt động.');
       var token = A.uid() + A.uid() + A.uid();
-      A.cachePut('tk_' + token, u.id, TOKEN_TTL);
+      try { tokSweep(); } catch (e) { }
+      tokPut(token, u.id);
       log(u, 'Đăng nhập', 'NhanVien', u.id, '');
       A.flush();
       return { token: token, user: pub(u) };
     },
     session: function (token) { return { user: pub(sessionUser(token)) }; },
-    logout: function (token) { if (token) A.cacheDel('tk_' + token); return true; },
+    logout: function (token) { if (token) tokDel(token); return true; },
 
     loadAll: function (token) {
       var u = sessionUser(token), role = u.vaiTro, out = {};

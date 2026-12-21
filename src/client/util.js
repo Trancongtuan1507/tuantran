@@ -121,7 +121,16 @@ async function removeRow(table, id) { return batch([{ op: 'remove', table, id }]
 const LAUNCHER = 'https://trancongtuan1507.github.io';
 const framed = (() => { try { return window.top !== window; } catch (e) { return true; } })();
 function tellTop(msg) { if (framed) try { window.top.postMessage(msg, LAUNCHER); } catch (e) { } }
-function setToken(t) { try { if (t) localStorage.setItem('mk_token', t); else localStorage.removeItem('mk_token'); } catch (e) { } tellTop({ nk: 'token', token: t || '' }); }
+function setToken(t) {
+  try { if (t) localStorage.setItem('mk_token', t); else localStorage.removeItem('mk_token'); } catch (e) { }
+  tellTop({ nk: 'token', token: t || '' });
+  /* Safari trên iPhone hay xoá bộ nhớ của khung Google → ghi kèm mã đăng nhập lên địa chỉ trang để mở lại không phải đăng nhập */
+  try { if (IS_GAS && google.script.history) google.script.history.replace(null, t ? { k: t } : {}, ''); } catch (e) { }
+}
+function urlToken() {
+  if (!IS_GAS || !google.script.url) return Promise.resolve(null);
+  return new Promise(res => { try { google.script.url.getLocation(l => res((l && l.parameter && l.parameter.k) || null)); } catch (e) { res(null); } setTimeout(() => res(null), 1500); });
+}
 function askLauncher() {
   if (!framed) return Promise.resolve(null);
   return new Promise(res => {

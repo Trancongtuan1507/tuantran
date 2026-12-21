@@ -45,6 +45,8 @@ Không cần dán `appsscript.json` hay chạy `setup` bằng tay (giờ Việt 
 Cập nhật bản mới: dán đè 2 file → **Triển khai → Quản lý triển khai → ✏ → Phiên bản mới → Triển khai** (link giữ nguyên, cột mới tự thêm, dữ liệu cũ giữ nguyên).
 Quên mật khẩu admin: trong Apps Script chọn hàm `resetAdminPassword` → Chạy (đặt lại về `123456`).
 
+Chụp ảnh đồ báo lỗi quyền Drive: trong Apps Script chọn hàm `capQuyen` → ▶ Chạy → cho phép (làm 1 lần).
+
 ## Cấu trúc mã nguồn
 - `src/shared/` – lược đồ bảng và nghiệp vụ dùng chung cho máy chủ và bản demo
 - `src/server/server.js` – Apps Script: đọc/ghi Google Sheets, đăng nhập, khoá ghi đồng thời

@@ -226,7 +226,7 @@ body.modal-open{overflow:hidden}
 .ph-t img{width:100%;height:100%;object-fit:cover;display:block}
 .ph-t.loading{cursor:progress;background:linear-gradient(90deg,#f6eef2,#fce7f3,#f6eef2);background-size:200% 100%;animation:shim 1s infinite linear}@keyframes shim{to{background-position:-200% 0}}
 .ph-x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:1;cursor:pointer}
-.ph-add{width:76px;height:76px;border-radius:12px;border:1.5px dashed #f0a6c6;background:var(--pri-ll);color:var(--pri);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;font-size:10.5px;font-weight:700;flex:none}
+.ph-add{position:relative;overflow:hidden;width:76px;height:76px;border-radius:12px;border:1.5px dashed #f0a6c6;background:var(--pri-ll);color:var(--pri);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;font-size:10.5px;font-weight:700;flex:none}
 .ph-add svg{width:24px;height:24px;fill:currentColor}.ph-add:hover{background:var(--pri-l)}
 .ph-empty{font-size:12px;color:#b9a3ae;font-style:italic}
 .ph-row{padding:8px 0;border-bottom:1px dashed var(--bd)}.ph-row-h{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px}
@@ -347,6 +347,8 @@ body.modal-open{overflow:hidden}
 .c-goi{background:#fef3c7;color:#b45309}.c-tiencong{background:#dcfce7;color:#15803d}.c-kho{background:#e0f2fe;color:#0369a1}.c-thuchi{background:#ecfccb;color:#4d7c0f}
 .c-danhmuc{background:#f1f5f9;color:#475569}.c-baocao{background:#e0e7ff;color:#4338ca}.c-caidat{background:#f5f5f4;color:#57534e}
 .mm-foot{text-align:center;margin-top:16px}
+
+.ph-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
 
 </style>
 </head>
@@ -499,8 +501,31 @@ function createCore(A) {
   function pub(u) { return { id: u.id, ten: u.ten, vaiTro: u.vaiTro, mau: u.mau }; }
   function clone(o) { var c = {}; for (var k in o) c[k] = o[k]; return c; }
 
+  /* Phiên đăng nhập: giữ 60 ngày (bộ nhớ đệm + lưu bền trong ScriptProperties nếu có) */
+  var KEEP_MS = 60 * 864e5;
+  function tokGet(t) {
+    var id = A.cacheGet('tk_' + t);
+    if (id || !A.propGet) return id;
+    var v = A.propGet('tk_' + t);
+    if (!v) return null;
+    var p = String(v).split('|');
+    if (+p[1] < Date.now()) { A.propDel('tk_' + t); return null; }
+    if (+p[1] - Date.now() < KEEP_MS - 864e5) A.propPut('tk_' + t, p[0] + '|' + (Date.now() + KEEP_MS));
+    return p[0];
+  }
+  function tokPut(t, id) {
+    A.cachePut('tk_' + t, id, TOKEN_TTL);
+    if (A.propPut) A.propPut('tk_' + t, id + '|' + (Date.now() + KEEP_MS));
+  }
+  function tokDel(t) { A.cacheDel('tk_' + t); if (A.propDel) A.propDel('tk_' + t); }
+  function tokSweep() {
+    if (!A.propAll) return;
+    var all = A.propAll(), now = Date.now();
+    Object.keys(all).forEach(function (k) { if (k.indexOf('tk_') === 0 && +String(all[k]).split('|')[1] < now) A.propDel(k); });
+  }
+
   function sessionUser(token) {
-    var id = token && A.cacheGet('tk_' + token);
+    var id = token && tokGet(token);
     if (!id) throw new Error('AUTH: Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
     var u = A.rows('NhanVien').filter(function (r) { return r.id === id; })[0];
     if (!u || u.trangThai === 'Nghỉ') throw new Error('AUTH: Tài khoản không còn hoạt động.');
@@ -566,13 +591,14 @@ function createCore(A) {
       if (!u || u.matKhauHash !== hashPw(u.id, password)) throw new Error('Sai tên đăng nhập hoặc mật khẩu.');
       if (u.trangThai === 'Nghỉ') throw new Error('Tài khoản đã ngừng hoạt động.');
       var token = A.uid() + A.uid() + A.uid();
-      A.cachePut('tk_' + token, u.id, TOKEN_TTL);
+      try { tokSweep(); } catch (e) { }
+      tokPut(token, u.id);
       log(u, 'Đăng nhập', 'NhanVien', u.id, '');
       A.flush();
       return { token: token, user: pub(u) };
     },
     session: function (token) { return { user: pub(sessionUser(token)) }; },
-    logout: function (token) { if (token) A.cacheDel('tk_' + token); return true; },
+    logout: function (token) { if (token) tokDel(token); return true; },
 
     loadAll: function (token) {
       var u = sessionUser(token), role = u.vaiTro, out = {};
@@ -972,7 +998,16 @@ async function removeRow(table, id) { return batch([{ op: 'remove', table, id }]
 const LAUNCHER = 'https://trancongtuan1507.github.io';
 const framed = (() => { try { return window.top !== window; } catch (e) { return true; } })();
 function tellTop(msg) { if (framed) try { window.top.postMessage(msg, LAUNCHER); } catch (e) { } }
-function setToken(t) { try { if (t) localStorage.setItem('mk_token', t); else localStorage.removeItem('mk_token'); } catch (e) { } tellTop({ nk: 'token', token: t || '' }); }
+function setToken(t) {
+  try { if (t) localStorage.setItem('mk_token', t); else localStorage.removeItem('mk_token'); } catch (e) { }
+  tellTop({ nk: 'token', token: t || '' });
+  /* Safari trên iPhone hay xoá bộ nhớ của khung Google → ghi kèm mã đăng nhập lên địa chỉ trang để mở lại không phải đăng nhập */
+  try { if (IS_GAS && google.script.history) google.script.history.replace(null, t ? { k: t } : {}, ''); } catch (e) { }
+}
+function urlToken() {
+  if (!IS_GAS || !google.script.url) return Promise.resolve(null);
+  return new Promise(res => { try { google.script.url.getLocation(l => res((l && l.parameter && l.parameter.k) || null)); } catch (e) { res(null); } setTimeout(() => res(null), 1500); });
+}
 function askLauncher() {
   if (!framed) return Promise.resolve(null);
   return new Promise(res => {
@@ -1730,15 +1765,16 @@ ACT.installApp = async () => {
 async function boot() {
   const ln = await askLauncher();
   if (ln && ln.standalone) document.documentElement.classList.add('ios-app');
-  let tk = localStorage.getItem('mk_token');
+  let tk = null; try { tk = localStorage.getItem('mk_token'); } catch (e) { }
   if (!tk && ln && ln.token) tk = ln.token;
+  if (!tk) tk = await urlToken();
   tellTop({ nk: 'ready' });
   if (!IS_GAS) {
     try { if (await api('demoIsEmpty')) { await api('demoInstall', buildSeed()); } } catch (e) { fail(e); }
   }
   if (tk) {
     try { S.token = tk; await loadAll(); const h = location.hash.slice(1); S.page = PAGES[h] ? h : (S.user.vaiTro === 'tho' ? 'lichhen' : 'dashboard'); renderShell(); bootAlerts(); return; }
-    catch (e) { setToken(''); }
+    catch (e) { /* mã hết hạn đã được xoá trong api(); lỗi mạng thì giữ lại */ }
   }
   showLogin();
 }
@@ -1758,7 +1794,7 @@ function photoStrip(key, list, { edit = true, empty = '' } = {}) {
 function phInner(key, edit, empty) {
   const l = PH[key] || [];
   return l.map((p, i) => thumbHTML(p, i, key, edit)).join('') +
-    (edit ? `<label class="ph-add" title="Chụp / chọn ảnh"><svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><span>Chụp ảnh</span><input type="file" accept="image/*" multiple data-phin="${esc(key)}" hidden></label>` : (l.length ? '' : `<span class="ph-empty">${empty || 'Chưa có ảnh'}</span>`));
+    (edit ? `<label class="ph-add" title="Chụp / chọn ảnh"><svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><span>Chụp ảnh</span><input type="file" accept="image/*" multiple data-phin="${esc(key)}" class="ph-in"></label>` : (l.length ? '' : `<span class="ph-empty">${empty || 'Chưa có ảnh'}</span>`));
 }
 function phRefresh(key) {
   $$(`[data-ph="${CSS.escape(key)}"]`).forEach(el => { el.innerHTML = phInner(key, !!el.dataset.edit); });

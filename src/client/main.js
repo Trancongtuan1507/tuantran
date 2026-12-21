@@ -195,15 +195,16 @@ ACT.installApp = async () => {
 async function boot() {
   const ln = await askLauncher();
   if (ln && ln.standalone) document.documentElement.classList.add('ios-app');
-  let tk = localStorage.getItem('mk_token');
+  let tk = null; try { tk = localStorage.getItem('mk_token'); } catch (e) { }
   if (!tk && ln && ln.token) tk = ln.token;
+  if (!tk) tk = await urlToken();
   tellTop({ nk: 'ready' });
   if (!IS_GAS) {
     try { if (await api('demoIsEmpty')) { await api('demoInstall', buildSeed()); } } catch (e) { fail(e); }
   }
   if (tk) {
     try { S.token = tk; await loadAll(); const h = location.hash.slice(1); S.page = PAGES[h] ? h : (S.user.vaiTro === 'tho' ? 'lichhen' : 'dashboard'); renderShell(); bootAlerts(); return; }
-    catch (e) { setToken(''); }
+    catch (e) { /* mã hết hạn đã được xoá trong api(); lỗi mạng thì giữ lại */ }
   }
   showLogin();
 }

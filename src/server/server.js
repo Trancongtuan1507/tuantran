@@ -146,6 +146,10 @@ function SheetsAdapter_() {
     cacheGet: function (k) { return CacheService.getScriptCache().get(k); },
     cachePut: function (k, v, s) { CacheService.getScriptCache().put(k, v, s); },
     cacheDel: function (k) { CacheService.getScriptCache().remove(k); },
+    propGet: function (k) { return PropertiesService.getScriptProperties().getProperty(k); },
+    propPut: function (k, v) { PropertiesService.getScriptProperties().setProperty(k, v); },
+    propDel: function (k) { PropertiesService.getScriptProperties().deleteProperty(k); },
+    propAll: function () { return PropertiesService.getScriptProperties().getProperties(); },
     lock: function (fn) {
       var lock = LockService.getScriptLock();
       lock.waitLock(25000);
@@ -154,7 +158,9 @@ function SheetsAdapter_() {
     savePhoto: function (dataUrl, name) {
       var m = dataUrl.match(/^data:(image\/\w+);base64,(.*)$/);
       var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name || 'anh.jpg');
-      var file = photoFolder_().createFile(blob);
+      var file;
+      try { file = photoFolder_().createFile(blob); }
+      catch (e) { throw new Error('Chưa cấp quyền Google Drive để lưu ảnh. Chủ tiệm mở Apps Script, chọn hàm capQuyen rồi bấm ▶ Chạy và cho phép (' + e.message + ')'); }
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1200';
     },
@@ -263,4 +269,13 @@ function resetAdminPassword() {
   A.dirty('NhanVien', admin);
   A.flush();
   try { SpreadsheetApp.getUi().alert('Mật khẩu của "' + admin.tenDangNhap + '" đã đặt lại thành 123456'); } catch (e) {}
+}
+
+/* Chạy 1 lần trong trình soạn Apps Script (chọn capQuyen → ▶ Chạy) để cấp quyền Drive, email, Telegram */
+function capQuyen() {
+  photoFolder_();
+  MailApp.getRemainingDailyQuota();
+  try { UrlFetchApp.fetch('https://api.telegram.org', { muteHttpExceptions: true }); } catch (e) { }
+  ScriptApp.getProjectTriggers();
+  Logger.log('Đã cấp quyền xong: Drive (ảnh đồ), Email, Telegram, Lịch chạy.');
 }
