@@ -109,10 +109,25 @@ function api(fn, ...args) {
       .apiCall(fn, JSON.stringify(args)))
     : new Promise((res, rej) => setTimeout(() => { try { res(JSON.parse(JSON.stringify(LOCAL.call(fn, args)))); } catch (e) { rej(e); } }, 80));
   return p.catch(e => {
-    if (String(e.message).startsWith('AUTH:')) { localStorage.removeItem('mk_token'); setTimeout(() => showLogin(e.message.replace('AUTH: ', '')), 0); }
+    if (String(e.message).startsWith('AUTH:')) { setToken(''); setTimeout(() => showLogin(e.message.replace('AUTH: ', '')), 0); }
     throw new Error(String(e.message).replace(/^AUTH: /, ''));
   }).finally(() => busy(false));
 }
 async function batch(ops) { const res = await api('batch', S.token, ops); applyResult(res); return res; }
 async function saveRow(table, row, ctx) { const r = await batch([{ op: 'save', table, row, ctx }]); return r.saved[0].row; }
 async function removeRow(table, id) { return batch([{ op: 'remove', table, id }]); }
+
+/* Trang khởi động (GitHub Pages) giữ đăng nhập khi mở như app trên điện thoại */
+const LAUNCHER = 'https://trancongtuan1507.github.io';
+const framed = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+function tellTop(msg) { if (framed) try { window.top.postMessage(msg, LAUNCHER); } catch (e) { } }
+function setToken(t) { try { if (t) localStorage.setItem('mk_token', t); else localStorage.removeItem('mk_token'); } catch (e) { } tellTop({ nk: 'token', token: t || '' }); }
+function askLauncher() {
+  if (!framed) return Promise.resolve(null);
+  return new Promise(res => {
+    const on = e => { if (e.origin === LAUNCHER && e.data && e.data.nk === 'launcher') { window.removeEventListener('message', on); res(e.data); } };
+    window.addEventListener('message', on);
+    try { window.top.postMessage({ nk: 'hello' }, LAUNCHER); } catch (e) { res(null); }
+    setTimeout(() => { window.removeEventListener('message', on); res(null); }, 800);
+  });
+}

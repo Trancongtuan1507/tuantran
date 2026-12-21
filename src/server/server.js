@@ -25,6 +25,7 @@ function onOpen() {
 /** Điểm vào duy nhất cho webapp: trả về chuỗi JSON {data} hoặc {error}. */
 function apiCall(fn, argsJson) {
   try {
+    if (fn === 'appUrl') return JSON.stringify({ data: ScriptApp.getService().getUrl() });
     var core = createCore(SheetsAdapter_());
     var data = core.call(fn, JSON.parse(argsJson || '[]'));
     return JSON.stringify({ data: data });

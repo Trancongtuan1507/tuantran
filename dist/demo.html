@@ -252,6 +252,7 @@ body.modal-open{overflow:hidden}
 .inst-txt ol{margin:6px 0 10px;padding-left:20px;line-height:1.7;font-size:14.5px}.inst-txt .sh{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:rgba(255,255,255,.2)}
 .inst-txt .btn{align-self:flex-start;background:#fff;color:var(--pri);border:0}
 @media (min-width:821px){.inst-logo{width:min(70vh,560px);height:min(70vh,560px);margin:30px auto 0;border-radius:40px;overflow:hidden}.inst{align-items:center}.inst-txt{max-width:560px}}
+.inst-ol{padding-left:20px;line-height:1.6;font-size:14px}.btn.block{display:flex;justify-content:center;text-decoration:none}
 /* responsive */
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dash{grid-template-columns:1fr 1fr}.dash .wide{grid-column:1/-1}.two{grid-template-columns:1fr}.inv{grid-template-columns:1fr}.inv-r{position:static}}
 @media (max-width:820px){
@@ -959,13 +960,28 @@ function api(fn, ...args) {
       .apiCall(fn, JSON.stringify(args)))
     : new Promise((res, rej) => setTimeout(() => { try { res(JSON.parse(JSON.stringify(LOCAL.call(fn, args)))); } catch (e) { rej(e); } }, 80));
   return p.catch(e => {
-    if (String(e.message).startsWith('AUTH:')) { localStorage.removeItem('mk_token'); setTimeout(() => showLogin(e.message.replace('AUTH: ', '')), 0); }
+    if (String(e.message).startsWith('AUTH:')) { setToken(''); setTimeout(() => showLogin(e.message.replace('AUTH: ', '')), 0); }
     throw new Error(String(e.message).replace(/^AUTH: /, ''));
   }).finally(() => busy(false));
 }
 async function batch(ops) { const res = await api('batch', S.token, ops); applyResult(res); return res; }
 async function saveRow(table, row, ctx) { const r = await batch([{ op: 'save', table, row, ctx }]); return r.saved[0].row; }
 async function removeRow(table, id) { return batch([{ op: 'remove', table, id }]); }
+
+/* Trang khởi động (GitHub Pages) giữ đăng nhập khi mở như app trên điện thoại */
+const LAUNCHER = 'https://trancongtuan1507.github.io';
+const framed = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+function tellTop(msg) { if (framed) try { window.top.postMessage(msg, LAUNCHER); } catch (e) { } }
+function setToken(t) { try { if (t) localStorage.setItem('mk_token', t); else localStorage.removeItem('mk_token'); } catch (e) { } tellTop({ nk: 'token', token: t || '' }); }
+function askLauncher() {
+  if (!framed) return Promise.resolve(null);
+  return new Promise(res => {
+    const on = e => { if (e.origin === LAUNCHER && e.data && e.data.nk === 'launcher') { window.removeEventListener('message', on); res(e.data); } };
+    window.addEventListener('message', on);
+    try { window.top.postMessage({ nk: 'hello' }, LAUNCHER); } catch (e) { res(null); }
+    setTimeout(() => { window.removeEventListener('message', on); res(null); }, 800);
+  });
+}
 
 /* ---- client/ui.js ---- */
 /* ===== Thành phần giao diện dùng chung ===== */
@@ -1561,7 +1577,7 @@ function showLogin(msg) {
   const go = async () => {
     try {
       const r = await api('login', $('#lu').value, $('#lp').value);
-      S.token = r.token; S.user = r.user; localStorage.setItem('mk_token', r.token);
+      S.token = r.token; S.user = r.user; setToken(r.token);
       await loadAll(); S.page = S.user.vaiTro === 'tho' ? 'lichhen' : 'dashboard'; renderShell(); bootAlerts();
     } catch (e) { fail(e); }
   };
@@ -1643,7 +1659,7 @@ function userMenu() {
     body: `<div class="row gap">${avatar(S.user.ten, S.user.mau, 'lg')}<div><b>${esc(S.user.ten)}</b><div class="muted">${esc(roleName(S.user.vaiTro))}</div></div></div>
       <div class="stack mt"><button class="btn" id="umPw">Đổi mật khẩu</button><button class="btn" id="umReload">Tải lại dữ liệu</button><button class="btn ghost-danger" id="umOut">${t('Đăng xuất')}</button></div>`
   });
-  m.querySelector('#umOut').onclick = async () => { m.close(); try { await api('logout', S.token); } catch (e) { } localStorage.removeItem('mk_token'); showLogin(); };
+  m.querySelector('#umOut').onclick = async () => { m.close(); try { await api('logout', S.token); } catch (e) { } setToken(''); showLogin(); };
   m.querySelector('#umReload').onclick = async () => { m.close(); try { await loadAll(); renderShell(); toast('Đã tải lại'); } catch (e) { fail(e); } };
   m.querySelector('#umPw').onclick = () => { m.close(); changePassword(S.user.id); };
 }
@@ -1683,10 +1699,19 @@ const kpi = (label, value, sub = '', cls = '', ic = '') => `<div class="kpi ${cl
 const card = (title, body, extra = '', cls = '') => `<div class="card ${cls}">${title ? `<div class="card-h"><h3>${title}</h3>${extra}</div>` : ''}${body}</div>`;
 
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
-const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || (isIOS() && window.innerHeight >= screen.height - 80);
+const isStandalone = () => framed || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || (isIOS() && window.innerHeight >= screen.height - 80);
 /* Màn hình cài app: logo phủ kín phần trên để iPhone lấy làm biểu tượng, kèm hướng dẫn */
-ACT.installApp = () => {
+ACT.installApp = async () => {
   $$('.modal-wrap').forEach(w => w.close());
+  if (IS_GAS) {
+    let id = '';
+    try { id = ((await api('appUrl')) || '').split('/s/')[1].split('/')[0]; } catch (e) { }
+    const link = LAUNCHER + '/tuantran/' + (id ? '?app=' + encodeURIComponent(id) : '');
+    const m = modal({ title: '📲 Cài app Ngân Kiều', size: 'sm', cls: 'sheet', body: `<div class="login-logo"><img src="${LOGO_LG}" alt=""></div>
+      <ol class="inst-ol"><li>Bấm nút bên dưới để mở <b>trang cài app Ngân Kiều</b> (mở bằng <b>Safari</b> trên iPhone, <b>Chrome</b> trên Android).</li><li>Ở trang đó bấm <b>Chia sẻ ⬆︎ → Thêm vào MH chính → Thêm</b> (Android: <b>⋮ → Cài đặt ứng dụng</b>).</li><li>Mở app từ biểu tượng logo Ngân Kiều – chạy toàn màn hình, không còn thanh Safari.</li></ol>
+      <a class="btn pri block" href="${esc(link)}" target="_blank" rel="noopener">Mở trang cài app</a><p class="muted sm-t">Link: ${esc(link)}</p>` });
+    return m;
+  }
   const ov = document.createElement('div'); ov.className = 'inst';
   ov.innerHTML = `<div class="inst-logo"><img src="${LOGO_LG}" alt="Ngân Kiều Clothing"></div>
     <div class="inst-txt"><b>Cài Ngân Kiều ra màn hình chính</b>
@@ -1699,17 +1724,21 @@ ACT.installApp = () => {
 /* iPhone mở từ màn hình chính (chế độ app): chừa chỗ thanh home ở đáy */
 (function () {
   const ios = /iPhone|iPod/.test(navigator.userAgent);
-  const fit = () => { if (ios && (navigator.standalone === true || window.innerHeight >= screen.height - 80)) document.documentElement.classList.add('ios-app'); };
+  const fit = () => { if (ios && !framed && (navigator.standalone === true || window.innerHeight >= screen.height - 80)) document.documentElement.classList.add('ios-app'); };
   fit(); window.addEventListener('resize', fit);
 })();
 async function boot() {
-  const tk = localStorage.getItem('mk_token');
+  const ln = await askLauncher();
+  if (ln && ln.standalone) document.documentElement.classList.add('ios-app');
+  let tk = localStorage.getItem('mk_token');
+  if (!tk && ln && ln.token) tk = ln.token;
+  tellTop({ nk: 'ready' });
   if (!IS_GAS) {
     try { if (await api('demoIsEmpty')) { await api('demoInstall', buildSeed()); } } catch (e) { fail(e); }
   }
   if (tk) {
     try { S.token = tk; await loadAll(); const h = location.hash.slice(1); S.page = PAGES[h] ? h : (S.user.vaiTro === 'tho' ? 'lichhen' : 'dashboard'); renderShell(); bootAlerts(); return; }
-    catch (e) { localStorage.removeItem('mk_token'); }
+    catch (e) { setToken(''); }
   }
   showLogin();
 }
