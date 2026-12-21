@@ -28,7 +28,7 @@ function showLogin(msg) {
   const demo = !IS_GAS;
   $('#app').innerHTML = `<div class="login">
     <div class="login-card">
-      <div class="brand big">${logoSVG()}<div><b>Makeup & Cho thuê đồ</b><small>Quản lý tiệm trọn gói</small></div></div>
+      <div class="login-logo"><img src="${LOGO_LG}" alt="Ngân Kiều Clothing"><b>Ngân Kiều Clothing</b><small>Makeup & Cho thuê đồ</small></div>
       ${msg ? `<div class="alert">${esc(msg)}</div>` : ''}
       <label class="fld"><span>${t('Tên đăng nhập')}</span><input class="inp" id="lu" autocomplete="username" value="${demo ? 'admin' : ''}" autofocus></label>
       <label class="fld"><span>${t('Mật khẩu')}</span><input class="inp" id="lp" type="password" autocomplete="current-password" value="${demo ? '123456' : ''}"></label>
@@ -36,6 +36,7 @@ function showLogin(msg) {
       ${demo ? `<div class="demo-box"><b>Bản dùng thử</b> – dữ liệu mẫu lưu ngay trên trình duyệt này. Đăng nhập nhanh theo vai trò:
         <div class="demo-roles"><button class="btn sm" data-u="admin">Chủ tiệm</button><button class="btn sm" data-u="letan">Lễ tân</button><button class="btn sm" data-u="mai">Thợ makeup</button></div>
         <small>Mật khẩu tất cả tài khoản demo: 123456</small></div>` : ''}
+      ${isIOS() && !isStandalone() ? `<button class="btn block" data-act="installApp">📲 Cài app ra màn hình chính</button>` : ''}
       <div class="lang-row"><a href="#" data-lang="vi" class="${S.lang === 'vi' ? 'on' : ''}">Tiếng Việt</a> · <a href="#" data-lang="en" class="${S.lang === 'en' ? 'on' : ''}">English</a></div>
     </div></div>`;
   const go = async () => {
@@ -49,7 +50,8 @@ function showLogin(msg) {
   $('#lp').onkeydown = e => { if (e.key === 'Enter') go(); };
   $$('[data-u]').forEach(b => b.onclick = () => { $('#lu').value = b.dataset.u; $('#lp').value = '123456'; go(); });
 }
-const logoSVG = () => `<svg class="logo" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="var(--pri)"/><path d="M13 29c0-6 3-9 3-15h8c0 6 3 9 3 15z" fill="#fff" opacity=".95"/><path d="M17 14l1-5h4l1 5z" fill="#fbcfe8"/><circle cx="20" cy="22" r="2" fill="var(--pri)"/></svg>`;
+const LOGO_SM = '__LOGO_SM__', LOGO_LG = '__LOGO_LG__';
+const logoSVG = () => `<img class="logo" src="${LOGO_SM}" alt="Ngân Kiều Clothing">`;
 
 async function loadAll() {
   const r = await api('loadAll', S.token);
@@ -105,7 +107,7 @@ ACT.moreMenu = () => {
     title: esc(S.set.tenTiem), size: 'sm', cls: 'sheet',
     body: `<div class="mm-user">${avatar(S.user.ten, S.user.mau, 'lg')}<div class="grow"><b>${esc(S.user.ten)}</b><small>${esc(roleName(S.user.vaiTro))}</small></div><button class="btn sm" id="mmAcc">${t('Tài khoản')}</button></div>
       <div class="mm-grid">${items.map(([k, l]) => `<a href="#${k}" class="mm-a ${S.page === k ? 'on' : ''}" data-page="${k}"><span class="mm-ic c-${k}">${icon(k)}</span><span>${esc(t(l))}</span>${navBadge(k)}</a>`).join('')}</div>
-      <div class="mm-foot"><button class="btn sm ghost" id="mmLang">${S.lang === 'vi' ? 'English' : 'Tiếng Việt'}</button></div>`
+      <div class="mm-foot">${isStandalone() ? '' : '<button class="btn sm" data-act="installApp">📲 Cài app ra màn hình chính</button>'}<button class="btn sm ghost" id="mmLang">${S.lang === 'vi' ? 'English' : 'Tiếng Việt'}</button></div>`
   });
   m.querySelectorAll('[data-page]').forEach(a => a.addEventListener('click', () => m.close()));
   m.querySelector('#mmAcc').onclick = () => { m.close(); userMenu(); };
@@ -161,6 +163,20 @@ const curTab = (key, def) => S.ui[key] || def;
 const kpi = (label, value, sub = '', cls = '', ic = '') => `<div class="kpi ${cls}">${ic ? `<span class="kpi-ic">${icon(ic)}</span>` : ''}<div class="kpi-l">${esc(t(label))}</div><div class="kpi-v">${value}</div>${sub ? `<div class="kpi-s">${sub}</div>` : ''}</div>`;
 const card = (title, body, extra = '', cls = '') => `<div class="card ${cls}">${title ? `<div class="card-h"><h3>${title}</h3>${extra}</div>` : ''}${body}</div>`;
 
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || (isIOS() && window.innerHeight >= screen.height - 80);
+/* Màn hình cài app: logo phủ kín phần trên để iPhone lấy làm biểu tượng, kèm hướng dẫn */
+ACT.installApp = () => {
+  $$('.modal-wrap').forEach(w => w.close());
+  const ov = document.createElement('div'); ov.className = 'inst';
+  ov.innerHTML = `<div class="inst-logo"><img src="${LOGO_LG}" alt="Ngân Kiều Clothing"></div>
+    <div class="inst-txt"><b>Cài Ngân Kiều ra màn hình chính</b>
+      ${isIOS() ? `<ol><li>Bấm nút <b>Chia sẻ</b> <span class="sh">⬆︎</span> của Safari</li><li>Chọn <b>Thêm vào MH chính</b> (bật <b>Mở dưới dạng ứng dụng web</b> nếu có)</li><li>Bấm <b>Thêm</b> – biểu tượng logo Ngân Kiều hiện ngoài màn hình</li></ol>`
+      : `<ol><li>Bấm <b>⋮</b> của Chrome</li><li>Chọn <b>Thêm vào màn hình chính</b> / <b>Cài đặt ứng dụng</b></li></ol>`}
+      <button class="btn" data-x="close">Xong</button></div>`;
+  ov.addEventListener('click', e => { if (e.target.closest('[data-x=close]')) ov.parentNode.removeChild(ov); });
+  document.body.appendChild(ov);
+};
 /* iPhone mở từ màn hình chính (chế độ app): chừa chỗ thanh home ở đáy */
 (function () {
   const ios = /iPhone|iPod/.test(navigator.userAgent);

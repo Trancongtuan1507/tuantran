@@ -434,6 +434,7 @@ function alertsDigest(list, shop, td) {
 /* ===== Google Apps Script: webapp + Google Sheets làm cơ sở dữ liệu ===== */
 
 var TZ_ = 'Asia/Ho_Chi_Minh';
+var ICON_URL_ = 'https://raw.githubusercontent.com/trancongtuan1507/tuantran/claude/busy-cannon-syr8kw/assets/icon-180.png';
 
 function doGet() {
   autoSetup_();
@@ -443,6 +444,7 @@ function doGet() {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   // Cho phép "Thêm vào màn hình chính" mở như app (không thanh địa chỉ Safari / Chrome)
   ['apple-mobile-web-app-capable', 'mobile-web-app-capable'].forEach(function (k) { try { out.addMetaTag(k, 'yes'); } catch (e) {} });
+  try { out.setFaviconUrl(ICON_URL_); } catch (e) {}
   return out;
 }
 
