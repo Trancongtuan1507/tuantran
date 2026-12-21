@@ -127,7 +127,7 @@ function editCust(k = {}) {
   editModal({
     title: isNew ? '＋ Khách hàng mới' : '✎ ' + esc(k.ten), size: 'lg', value: k,
     fields: [
-      { k: 'ten', l: 'Họ tên', req: true, af: true }, { k: 'sdt', l: 'Số điện thoại' }, { k: 'ngaySinh', l: 'Ngày sinh', type: 'date' },
+      { k: 'ten', l: 'Họ tên', req: true, af: true }, { k: 'sdt', l: 'Số điện thoại' }, { k: 'cccd', l: 'Số CCCD' }, { k: 'ngaySinh', l: 'Ngày sinh', type: 'date' },
       { k: 'gioiTinh', l: 'Giới tính', type: 'select', opts: ['Nữ', 'Nam', 'Khác'], def: 'Nữ' }, { k: 'nguon', l: 'Biết tiệm qua', type: 'select', blank: '—', opts: csv(S.set.nguonKhach) }, { k: 'diaChi', l: 'Địa chỉ' },
       { type: 'section', l: 'Sự kiện (ngày cưới, kỷ yếu, dạ tiệc...)' },
       { k: 'loaiSuKien', l: 'Loại sự kiện', list: ['Đám cưới', 'Ăn hỏi', 'Chụp ảnh cưới', 'Kỷ yếu', 'Dạ tiệc', 'Sinh nhật'] }, { k: 'ngaySuKien', l: 'Ngày sự kiện', type: 'date' },

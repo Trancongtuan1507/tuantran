@@ -18,7 +18,7 @@ function capQuyen() {
 var SCHEMA = {
   CaiDat:    ['Cài đặt', 'id value'],
   NhanVien:  ['Nhân viên', 'id ten sdt vaiTro chuyenMon mau tenDangNhap matKhauHash kieuCong phanTramCong:n luongCung:n trangThai thuTu:n ghiChu'],
-  KhachHang: ['Khách hàng', 'id ma ten sdt ngaySinh gioiTinh diaChi nguon chieuCao:n canNang:n vongNguc:n vongEo:n vongMong:n size ngaySuKien loaiSuKien ghiChu ngayTao'],
+  KhachHang: ['Khách hàng', 'id ma ten sdt cccd ngaySinh gioiTinh diaChi nguon chieuCao:n canNang:n vongNguc:n vongEo:n vongMong:n size ngaySuKien loaiSuKien ghiChu ngayTao'],
   DichVu:    ['Dịch vụ', 'id ten nhom gia:n thoiLuong:n phanTramCong:n chuKyNhac:n moTa trangThai'],
   SanPham:   ['Sản phẩm & vật tư', 'id ma ten loai donVi giaBan:n giaVon:n tonToiThieu:n phanTramCong:n trangThai'],
   KhoPhieu:  ['Phiếu kho', 'id ngay sanPhamId loai soLuong:n donGia:n ghiChu nguoiLap'],
@@ -27,7 +27,7 @@ var SCHEMA = {
   LichHen:   ['Lịch hẹn', 'id khachId tenKhach sdt ngay gio thoiLuong:n dichVuIds thoId loai diaChi phiDiLai:n trangThai tienCoc:n hoaDonId ghiChu taoLuc nguoiTao'],
   HoaDon:    ['Hoá đơn', 'id ma ngay gio khachId tenKhach sdt lichHenId apHang:n tamTinh:n giamHang:n voucherMa giamVoucher:n diemDung:n giamDiem:n giamKhac:n doanhThu:n tip:n tipThoId daThu:n conNo:n diemCong:n thanhToan:j trangThai lyDoHuy nguoiLap ghiChu taoLuc'],
   HoaDonCT:  ['Hoá đơn chi tiết', 'id hoaDonId ngay loai refId ten sl:n donGia:n giam:n thanhTien:n thoId phanTramCong:n giaTriCong:n tienCong:n'],
-  DonThue:   ['Đơn thuê đồ', 'id ma hoaDonId khachId tenKhach sdt ngayLay gioLay ngayTra gioTra ngayGiao ngayTraThucTe trangThai tienCoc:n giayToCoc cocDaNhan:n truCoc:n cocHoan:n phiTre:n phiHuHong:n traDo:j anh:j ghiChu'],
+  DonThue:   ['Đơn thuê đồ', 'id ma hoaDonId khachId tenKhach sdt ngayLay gioLay ngayTra gioTra ngayGiao ngayTraThucTe trangThai tienCoc:n giayToCoc soGiayTo cocDaNhan:n truCoc:n cocHoan:n phiTre:n phiHuHong:n traDo:j anh:j ghiChu'],
   Goi:       ['Gói dịch vụ', 'id ten dichVuId soBuoi:n gia:n hanDung:n trangThai moTa'],
   GoiKhach:  ['Gói của khách', 'id khachId goiId ten dichVuId tongBuoi:n daDungNgoai:n ngayMua hanDung giaMua:n hoaDonId ghiChu'],
   Voucher:   ['Voucher', 'id ma ten loai giaTri:n toiThieu:n giamToiDa:n hanDung soLuong:n trangThai'],
@@ -340,12 +340,19 @@ function createCore(A) {
     },
 
     /* Lưu ảnh chụp đồ (lúc giao / lúc trả). Bản Sheets: lưu vào Google Drive; bản demo: giữ ngay trong dữ liệu. */
-    uploadPhoto: function (token, dataUrl, name) {
+    uploadPhoto: function (token, dataUrl, name, priv) {
       var u = sessionUser(token);
       if (level(u.vaiTro, 'donthue') < 2 && level(u.vaiTro, 'dothue') < 2) throw new Error('Bạn không có quyền thêm ảnh đồ.');
       if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(dataUrl))) throw new Error('Ảnh không hợp lệ.');
       if (String(dataUrl).length > 4e6) throw new Error('Ảnh quá lớn.');
-      return A.savePhoto(String(dataUrl), String(name || 'anh').replace(/[^\w.-]+/g, '_').slice(0, 80));
+      return A.savePhoto(String(dataUrl), String(name || 'anh').replace(/[^\w.-]+/g, '_').slice(0, 80), !!priv);
+    },
+    /* Ảnh riêng tư (CCCD): chỉ người đăng nhập có quyền xem đơn thuê mới tải được */
+    photoData: function (token, id) {
+      var u = sessionUser(token);
+      if (level(u.vaiTro, 'donthue') < 1 && level(u.vaiTro, 'khachhang') < 1) throw new Error('Bạn không có quyền xem giấy tờ khách.');
+      if (!A.photoData) throw new Error('Không có ảnh.');
+      return A.photoData(String(id).replace(/[^\w-]/g, ''));
     },
     /* Bật / tắt / gửi thử thông báo nhắc việc (email + Telegram) – chỉ chủ tiệm */
     notify: function (token, action) {
@@ -629,15 +636,23 @@ function SheetsAdapter_() {
       lock.waitLock(25000);
       try { return fn(); } finally { lock.releaseLock(); }
     },
-    savePhoto: function (dataUrl, name) {
+    savePhoto: function (dataUrl, name, priv) {
       var m = dataUrl.match(/^data:(image\/\w+);base64,(.*)$/);
       var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name || 'anh.jpg');
       var file;
       try { file = photoFolder_().createFile(blob); }
       catch (e) { throw new Error('Chưa cấp quyền Google Drive để lưu ảnh. Chủ tiệm mở Apps Script, chọn hàm capQuyen rồi bấm ▶ Chạy và cho phép (' + e.message + ')'); }
+      if (priv) return 'drive:' + file.getId(); /* CCCD: không chia sẻ link, app tải qua photoData */
       try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
       catch (e) { try { file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); } catch (e2) { } }
       return 'https://lh3.googleusercontent.com/d/' + file.getId() + '=w1200';
+    },
+    photoData: function (id) {
+      var f = DriveApp.getFileById(id), folder = photoFolder_().getId(), ok = false, it = f.getParents();
+      while (it.hasNext()) if (it.next().getId() === folder) ok = true;
+      if (!ok) throw new Error('Ảnh không thuộc thư mục ảnh của tiệm.');
+      var b = f.getBlob();
+      return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
     },
     notify: function (action) {
       var has = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'notifyJob'; });

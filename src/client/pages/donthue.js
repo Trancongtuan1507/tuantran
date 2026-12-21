@@ -59,6 +59,9 @@ function viewRental(id) {
       </div>
       <div class="sec-t">Đồ thuê (${lines.length})</div>
       ${lines.map(l => { const it = G('DoThue', l.refId) || {}; const r = tra.find(x => x.doId === l.refId); return `<div class="kv"><span class="row gap-s">${itemThumb(it, 'sm')}<span><b>${esc(it.ma || '')}</b> ${esc(l.ten)}<br><small class="muted">${esc(it.loai || '')} · size ${esc(it.size || '')} · ${esc(it.mau || '')}${r ? ` · trả: <b>${esc(r.tinhTrang)}</b>${r.phi ? ' – phí ' + money(r.phi) : ''}` : ''}</small></span></span><b>${money(l.thanhTien)}</b></div>`; }).join('')}
+      <div class="sec-t">🪪 Giấy tờ khách</div>
+      <div class="kv"><span>Giữ lại</span><b>${esc(d.giayToCoc || '–')}${d.soGiayTo ? ' · số ' + esc(d.soGiayTo) : ''}</b></div>
+      ${photoStrip('cccdv_' + d.id, photosOf(d, 'cccd'), { edit: false, empty: 'Chưa chụp CCCD' })}
       <div class="sec-t row">📷 Ảnh tình trạng đồ – trước & sau<span class="sp"></span>${canEdit('donthue') && d.trangThai !== 'Huỷ' ? `<button class="btn sm" data-x="photos">Chụp / thêm ảnh</button>` : ''}</div>
       ${beforeAfter(d)}
       <div class="sec-t">Tiền</div>
@@ -96,6 +99,7 @@ const itemThumb = (it, size = '') => it && it.anh ? `<img class="thumb ${size}" 
 
 /* ---------- Giao đồ: nhận cọc ---------- */
 function handOver(id) {
+  delete PH['cccd_' + id];
   const d = G('DonThue', id), h = G('HoaDon', d.hoaDonId) || {};
   const lines = itemsOfDon(d);
   const warn = lines.map(l => G('DoThue', l.refId)).filter(it => it && ['Giặt ủi', 'Sửa chữa', 'Hỏng'].includes(it.trangThai));
@@ -104,6 +108,8 @@ function handOver(id) {
     { k: 'cocDaNhan', l: 'Tiền cọc nhận', type: 'money', def: d.tienCoc, af: true },
     { k: 'pt', l: 'Hình thức nhận cọc', type: 'select', opts: csv(S.set.phuongThuc) },
     { k: 'giayToCoc', l: 'Giấy tờ giữ lại', def: d.giayToCoc, list: ['CCCD', 'Bằng lái xe', 'Không giữ giấy tờ'] },
+    { k: 'soGiayTo', l: 'Số CCCD / giấy tờ', def: d.soGiayTo || (G('KhachHang', d.khachId) || {}).cccd || '' },
+    { type: 'html', full: true, html: `<div class="fsec">🪪 Ảnh CCCD mặt trước & sau</div><p class="muted mt-0 sm-t">Lưu riêng tư trong Drive của tiệm – chỉ người đăng nhập app mới xem được.</p>${cccdStrip(d)}` },
     { k: 'thuThem', l: `Thu thêm tiền thuê (khách còn nợ ${money(h.conNo)})`, type: 'money', def: h.conNo || 0 },
     { k: 'ptThue', l: 'Hình thức thu tiền thuê', type: 'select', opts: csv(S.set.phuongThuc) },
     { k: 'ghiChu', l: 'Ghi chú tình trạng đồ khi giao', type: 'textarea', full: true, rows: 2, def: d.ghiChu },
@@ -112,7 +118,7 @@ function handOver(id) {
   ];
   editModal({
     title: '📦 Giao đồ – ' + esc(d.ma), fields: f, onSave: async v => {
-      const ops = [{ op: 'save', table: 'DonThue', row: { id, trangThai: 'Đang thuê', ngayGiao: today(), cocDaNhan: v.cocDaNhan, giayToCoc: v.giayToCoc, ghiChu: v.ghiChu, tienCoc: v.cocDaNhan || d.tienCoc, anh: collectPhotos(d, ['giao'], lines) }, ctx: 'giaoDo' }];
+      const ops = [{ op: 'save', table: 'DonThue', row: { id, trangThai: 'Đang thuê', ngayGiao: today(), cocDaNhan: v.cocDaNhan, giayToCoc: v.giayToCoc, soGiayTo: v.soGiayTo, ghiChu: v.ghiChu, tienCoc: v.cocDaNhan || d.tienCoc, anh: withCccd(collectPhotos(d, ['giao'], lines), d) }, ctx: 'giaoDo' }].concat(cccdToCustomer(d.khachId, v.soGiayTo));
       if (v.thuThem > 0) {
         const hh = JSON.parse(JSON.stringify(h));
         hh.thanhToan = (hh.thanhToan || []).concat([{ pt: v.ptThue, soTien: v.thuThem, ngay: today() }]);

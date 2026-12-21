@@ -159,15 +159,23 @@ function SheetsAdapter_() {
       lock.waitLock(25000);
       try { return fn(); } finally { lock.releaseLock(); }
     },
-    savePhoto: function (dataUrl, name) {
+    savePhoto: function (dataUrl, name, priv) {
       var m = dataUrl.match(/^data:(image\/\w+);base64,(.*)$/);
       var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name || 'anh.jpg');
       var file;
       try { file = photoFolder_().createFile(blob); }
       catch (e) { throw new Error('Chưa cấp quyền Google Drive để lưu ảnh. Chủ tiệm mở Apps Script, chọn hàm capQuyen rồi bấm ▶ Chạy và cho phép (' + e.message + ')'); }
+      if (priv) return 'drive:' + file.getId(); /* CCCD: không chia sẻ link, app tải qua photoData */
       try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
       catch (e) { try { file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); } catch (e2) { } }
       return 'https://lh3.googleusercontent.com/d/' + file.getId() + '=w1200';
+    },
+    photoData: function (id) {
+      var f = DriveApp.getFileById(id), folder = photoFolder_().getId(), ok = false, it = f.getParents();
+      while (it.hasNext()) if (it.next().getId() === folder) ok = true;
+      if (!ok) throw new Error('Ảnh không thuộc thư mục ảnh của tiệm.');
+      var b = f.getBlob();
+      return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
     },
     notify: function (action) {
       var has = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'notifyJob'; });

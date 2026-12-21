@@ -3,7 +3,7 @@
 var SCHEMA = {
   CaiDat:    ['Cài đặt', 'id value'],
   NhanVien:  ['Nhân viên', 'id ten sdt vaiTro chuyenMon mau tenDangNhap matKhauHash kieuCong phanTramCong:n luongCung:n trangThai thuTu:n ghiChu'],
-  KhachHang: ['Khách hàng', 'id ma ten sdt ngaySinh gioiTinh diaChi nguon chieuCao:n canNang:n vongNguc:n vongEo:n vongMong:n size ngaySuKien loaiSuKien ghiChu ngayTao'],
+  KhachHang: ['Khách hàng', 'id ma ten sdt cccd ngaySinh gioiTinh diaChi nguon chieuCao:n canNang:n vongNguc:n vongEo:n vongMong:n size ngaySuKien loaiSuKien ghiChu ngayTao'],
   DichVu:    ['Dịch vụ', 'id ten nhom gia:n thoiLuong:n phanTramCong:n chuKyNhac:n moTa trangThai'],
   SanPham:   ['Sản phẩm & vật tư', 'id ma ten loai donVi giaBan:n giaVon:n tonToiThieu:n phanTramCong:n trangThai'],
   KhoPhieu:  ['Phiếu kho', 'id ngay sanPhamId loai soLuong:n donGia:n ghiChu nguoiLap'],
@@ -12,7 +12,7 @@ var SCHEMA = {
   LichHen:   ['Lịch hẹn', 'id khachId tenKhach sdt ngay gio thoiLuong:n dichVuIds thoId loai diaChi phiDiLai:n trangThai tienCoc:n hoaDonId ghiChu taoLuc nguoiTao'],
   HoaDon:    ['Hoá đơn', 'id ma ngay gio khachId tenKhach sdt lichHenId apHang:n tamTinh:n giamHang:n voucherMa giamVoucher:n diemDung:n giamDiem:n giamKhac:n doanhThu:n tip:n tipThoId daThu:n conNo:n diemCong:n thanhToan:j trangThai lyDoHuy nguoiLap ghiChu taoLuc'],
   HoaDonCT:  ['Hoá đơn chi tiết', 'id hoaDonId ngay loai refId ten sl:n donGia:n giam:n thanhTien:n thoId phanTramCong:n giaTriCong:n tienCong:n'],
-  DonThue:   ['Đơn thuê đồ', 'id ma hoaDonId khachId tenKhach sdt ngayLay gioLay ngayTra gioTra ngayGiao ngayTraThucTe trangThai tienCoc:n giayToCoc cocDaNhan:n truCoc:n cocHoan:n phiTre:n phiHuHong:n traDo:j anh:j ghiChu'],
+  DonThue:   ['Đơn thuê đồ', 'id ma hoaDonId khachId tenKhach sdt ngayLay gioLay ngayTra gioTra ngayGiao ngayTraThucTe trangThai tienCoc:n giayToCoc soGiayTo cocDaNhan:n truCoc:n cocHoan:n phiTre:n phiHuHong:n traDo:j anh:j ghiChu'],
   Goi:       ['Gói dịch vụ', 'id ten dichVuId soBuoi:n gia:n hanDung:n trangThai moTa'],
   GoiKhach:  ['Gói của khách', 'id khachId goiId ten dichVuId tongBuoi:n daDungNgoai:n ngayMua hanDung giaMua:n hoaDonId ghiChu'],
   Voucher:   ['Voucher', 'id ma ten loai giaTri:n toiThieu:n giamToiDa:n hanDung soLuong:n trangThai'],

@@ -213,12 +213,19 @@ function createCore(A) {
     },
 
     /* Lưu ảnh chụp đồ (lúc giao / lúc trả). Bản Sheets: lưu vào Google Drive; bản demo: giữ ngay trong dữ liệu. */
-    uploadPhoto: function (token, dataUrl, name) {
+    uploadPhoto: function (token, dataUrl, name, priv) {
       var u = sessionUser(token);
       if (level(u.vaiTro, 'donthue') < 2 && level(u.vaiTro, 'dothue') < 2) throw new Error('Bạn không có quyền thêm ảnh đồ.');
       if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(dataUrl))) throw new Error('Ảnh không hợp lệ.');
       if (String(dataUrl).length > 4e6) throw new Error('Ảnh quá lớn.');
-      return A.savePhoto(String(dataUrl), String(name || 'anh').replace(/[^\w.-]+/g, '_').slice(0, 80));
+      return A.savePhoto(String(dataUrl), String(name || 'anh').replace(/[^\w.-]+/g, '_').slice(0, 80), !!priv);
+    },
+    /* Ảnh riêng tư (CCCD): chỉ người đăng nhập có quyền xem đơn thuê mới tải được */
+    photoData: function (token, id) {
+      var u = sessionUser(token);
+      if (level(u.vaiTro, 'donthue') < 1 && level(u.vaiTro, 'khachhang') < 1) throw new Error('Bạn không có quyền xem giấy tờ khách.');
+      if (!A.photoData) throw new Error('Không có ảnh.');
+      return A.photoData(String(id).replace(/[^\w-]/g, ''));
     },
     /* Bật / tắt / gửi thử thông báo nhắc việc (email + Telegram) – chỉ chủ tiệm */
     notify: function (token, action) {

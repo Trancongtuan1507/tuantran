@@ -4,7 +4,20 @@
  */
 const PH = {};
 const photosOf = (don, g, doId) => (don.anh || []).filter(p => (!g || p.g === g) && (!doId || p.doId === doId));
-const thumbHTML = (p, i, key, edit) => `<span class="ph-t" data-act="phView" data-key="${esc(key)}" data-i="${i}"><img src="${esc(p.u)}" alt="" loading="lazy">${edit ? `<button class="ph-x" data-act="phDel" data-key="${esc(key)}" data-i="${i}" aria-label="Xoá ảnh">×</button>` : ''}</span>`;
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const imgTag = (u, extra = '') => /^drive:/.test(u || '') ? `<img data-drive="${esc(u.slice(6))}" src="${DRV[u.slice(6)] || BLANK}" alt=""${extra}>` : `<img src="${esc(u)}" alt=""${extra}>`;
+/* Ảnh riêng tư (drive:ID) – tải qua máy chủ, giữ trong bộ nhớ */
+const DRV = {}, DRV_ING = {};
+function hydrateDrive(root = document) {
+  root.querySelectorAll('img[data-drive]').forEach(im => {
+    const id = im.dataset.drive;
+    if (DRV[id]) { if (im.src !== DRV[id]) im.src = DRV[id]; return; }
+    if (DRV_ING[id]) return;
+    DRV_ING[id] = api('photoData', S.token, id).then(d => { DRV[id] = d; document.querySelectorAll(`img[data-drive="${CSS.escape(id)}"]`).forEach(x => x.src = d); }).catch(() => { delete DRV_ING[id]; });
+  });
+}
+new MutationObserver(() => { if (document.querySelector('img[data-drive]')) hydrateDrive(); }).observe(document.documentElement, { childList: true, subtree: true });
+const thumbHTML = (p, i, key, edit) => `<span class="ph-t" data-act="phView" data-key="${esc(key)}" data-i="${i}">${imgTag(p.u, ' loading="lazy"')}${edit ? `<button class="ph-x" data-act="phDel" data-key="${esc(key)}" data-i="${i}" aria-label="Xoá ảnh">×</button>` : ''}</span>`;
 function photoStrip(key, list, { edit = true, empty = '' } = {}) {
   PH[key] = (list || []).slice();
   return `<div class="ph-strip" data-ph="${esc(key)}" data-edit="${edit ? 1 : ''}">${phInner(key, edit, empty)}</div>`;
@@ -44,7 +57,8 @@ document.addEventListener('change', async e => {
     const ph = document.createElement('span'); ph.className = 'ph-t loading'; strip.insertBefore(ph, strip.querySelector('.ph-add'));
     try {
       const data = await shrinkImage(f);
-      const u = await api('uploadPhoto', S.token, data, key.replace(/[^\w-]/g, '_') + '_' + Date.now() + '.jpg');
+      const u = await api('uploadPhoto', S.token, data, key.replace(/[^\w-]/g, '_') + '_' + Date.now() + '.jpg', /^cccd_/.test(key));
+      if (/^drive:/.test(u)) DRV[u.slice(6)] = data;
       (PH[key] = PH[key] || []).push({ u, t: nowISO(), by: S.user.ten });
     } catch (err) { fail(err); }
     phRefresh(key);
@@ -57,7 +71,7 @@ function lightbox(list, i = 0) {
   const wrap = document.createElement('div'); wrap.className = 'lb';
   const show = () => {
     const p = list[i];
-    wrap.innerHTML = `<img src="${esc(p.u)}" alt=""><div class="lb-cap">${i + 1}/${list.length}${p.t ? ' · ' + dmy(p.t.slice(0, 10)) + ' ' + p.t.slice(11, 16) : ''}${p.by ? ' · ' + esc(p.by) : ''}${p.cap ? '<br>' + esc(p.cap) : ''}</div>
+    wrap.innerHTML = `${imgTag(p.u)}<div class="lb-cap">${i + 1}/${list.length}${p.t ? ' · ' + dmy(p.t.slice(0, 10)) + ' ' + p.t.slice(11, 16) : ''}${p.by ? ' · ' + esc(p.by) : ''}${p.cap ? '<br>' + esc(p.cap) : ''}</div>
       <button class="lb-x" data-lb="x" aria-label="Đóng">×</button>${list.length > 1 ? '<button class="lb-p" data-lb="p" aria-label="Ảnh trước">‹</button><button class="lb-n" data-lb="n" aria-label="Ảnh sau">›</button>' : ''}`;
   };
   const close = () => { wrap.remove(); document.removeEventListener('keydown', key); };
@@ -84,6 +98,22 @@ function collectPhotos(don, phases, lines) {
   return keep.concat(add);
 }
 
+/* Ảnh CCCD / giấy tờ khách của một đơn thuê (lưu riêng tư) */
+const cccdKey = don => 'cccd_' + don.id;
+function cccdStrip(don, { edit = true } = {}) {
+  const k = cccdKey(don);
+  return photoStrip(k, PH[k] && edit ? PH[k] : photosOf(don, 'cccd'), { edit, empty: 'Chưa chụp CCCD' });
+}
+function withCccd(anh, don) {
+  const k = cccdKey(don); if (!PH[k]) return anh;
+  return (anh || []).filter(p => p.g !== 'cccd').concat(PH[k].map(p => ({ u: p.u, g: 'cccd', doId: '', t: p.t || nowISO(), by: p.by || S.user.ten })));
+}
+/* Lưu số CCCD vào hồ sơ khách nếu khách chưa có */
+function cccdToCustomer(khachId, so) {
+  const k = khachId && G('KhachHang', khachId);
+  return k && so && !k.cccd ? [{ op: 'save', table: 'KhachHang', row: { id: k.id, cccd: so } }] : [];
+}
+
 /* So sánh trước / sau cho từng món của một đơn */
 function beforeAfter(don, { edit = false } = {}) {
   const lines = itemsOfDon(don);
@@ -97,14 +127,14 @@ function beforeAfter(don, { edit = false } = {}) {
 }
 function editPhotos(id) {
   const d = G('DonThue', id); if (!d) return;
-  const lines = itemsOfDon(d);
+  const lines = itemsOfDon(d); delete PH[cccdKey(d)];
   const m = modal({
     title: '📷 Ảnh tình trạng đồ – ' + esc(d.ma), size: 'md',
-    body: `<p class="muted mt-0">Chụp kỹ các chỗ dễ hư: thân váy, đuôi, ren, cúc/khoá kéo, vết ố có sẵn. Ảnh lúc giao là bằng chứng khi khách trả đồ có vấn đề.</p>${beforeAfter(d, { edit: true })}`,
+    body: `<p class="muted mt-0">Chụp kỹ các chỗ dễ hư: thân váy, đuôi, ren, cúc/khoá kéo, vết ố có sẵn. Ảnh lúc giao là bằng chứng khi khách trả đồ có vấn đề.</p><div class="fsec">🪪 Ảnh CCCD khách</div>${cccdStrip(d)}<div class="fsec">👗 Ảnh đồ</div>${beforeAfter(d, { edit: true })}`,
     foot: `<span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button><button class="btn pri" id="phSave">Lưu ảnh</button>`
   });
   $('#phSave', m).onclick = async () => {
-    try { await batch([{ op: 'save', table: 'DonThue', row: { id, anh: collectPhotos(d, ['giao', 'tra'], lines) }, ctx: d.trangThai === 'Đã trả' ? 'traDo' : 'giaoDo' }]); m.close(); toast('Đã lưu ảnh'); render(); }
+    try { await batch([{ op: 'save', table: 'DonThue', row: { id, anh: withCccd(collectPhotos(d, ['giao', 'tra'], lines), d) }, ctx: d.trangThai === 'Đã trả' ? 'traDo' : 'giaoDo' }]); m.close(); toast('Đã lưu ảnh'); render(); }
     catch (e) { fail(e); }
   };
 }

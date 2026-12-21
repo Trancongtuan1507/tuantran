@@ -140,7 +140,7 @@ function openInvoice(opts = {}) {
   if (src) {
     E.h._oldDoanhThu = src.doanhThu;
     const d = R('DonThue').find(x => x.hoaDonId === src.id);
-    if (d) { E.don = { ...d }; E.cocAuto = false; }
+    if (d) { E.don = { ...d }; E.cocAuto = false; delete PH['cccd_' + d.id]; }
   }
   if (opts.khachId) setCust(E, opts.khachId);
   if (opts.lichHenId) {
@@ -232,6 +232,7 @@ function openInvoice(opts = {}) {
     const box = $('#ivRent', m);
     if (!E.don || !E.lines.some(l => l.loai === 'thue')) { box.innerHTML = ''; return; }
     const d = E.don, lock = isRentLocked(), gave = d.trangThai !== 'Đã đặt';
+    if (!d.soGiayTo && E.h.khachId) d.soGiayTo = (G('KhachHang', E.h.khachId) || {}).cccd || '';
     box.innerHTML = `<div class="rent-box"><div class="rent-h">👗 Thuê đồ ${d.ma !== 'AUTO' ? `<b>${esc(d.ma)}</b>` : ''} ${badge(rentalOf(d))}<span class="sp"></span><small class="muted">Đệm giặt ${S.set.demGiat} ngày giữa 2 lượt thuê</small></div>
       <div class="grid g4">
         <label class="fld"><span>Ngày lấy</span><input type="date" class="inp" data-rf="ngayLay" value="${d.ngayLay}" ${gave || lock ? 'disabled' : ''}></label>
@@ -240,7 +241,9 @@ function openInvoice(opts = {}) {
         <label class="fld"><span>Giờ trả</span><input type="time" class="inp" data-rf="gioTra" value="${d.gioTra}" ${lock ? 'disabled' : ''}></label>
         <label class="fld"><span>Tiền cọc thế chân</span><input class="inp money" data-rf="tienCoc" value="${num(d.tienCoc)}" ${gave || lock ? 'disabled' : ''}></label>
         <label class="fld"><span>Giấy tờ giữ lại</span><input class="inp" data-rf="giayToCoc" value="${esc(d.giayToCoc)}" list="dlGT" ${lock ? 'disabled' : ''}><datalist id="dlGT"><option value="CCCD"><option value="Bằng lái xe"><option value="Không giữ giấy tờ"></datalist></label>
+        <label class="fld"><span>Số CCCD / giấy tờ</span><input class="inp" data-rf="soGiayTo" inputmode="numeric" placeholder="VD: 079301001234" value="${esc(d.soGiayTo || '')}" ${lock ? 'disabled' : ''}></label>
         <div class="fld half"><span>Số ngày thuê</span><b class="pad">${rentDays(d)} ngày</b></div>
+        <div class="fld full"><span>📷 Ảnh CCCD mặt trước & sau <small class="muted">(lưu riêng tư, chỉ người trong tiệm xem được)</small></span>${cccdStrip(d, { edit: !lock })}</div>
       </div><small class="muted">Tiền cọc thu khi giao đồ, hoàn lại khi khách trả đồ (trừ phí trễ hạn / hư hỏng nếu có). Không tính vào doanh thu.</small></div>`;
     $$('[data-rf]', box).forEach(inp => inp.onchange = () => {
       const k = inp.dataset.rf;
@@ -416,7 +419,9 @@ async function saveInvoice(E) {
   if (E.don) {
     if (rentLines.length) {
       Object.assign(E.don, { hoaDonId: h.id, khachId: h.khachId, tenKhach: h.khachId ? custName(h.khachId) : h.tenKhach, sdt: h.khachId ? (G('KhachHang', h.khachId) || {}).sdt : h.sdt });
+      E.don.anh = withCccd(E.don.anh, E.don);
       ops.push({ op: 'save', table: 'DonThue', row: E.don });
+      ops.push(...cccdToCustomer(h.khachId, E.don.soGiayTo));
     } else if (E.src && R('DonThue').some(d => d.id === E.don.id) && E.don.trangThai === 'Đã đặt') {
       ops.push({ op: 'save', table: 'DonThue', row: { id: E.don.id, trangThai: 'Huỷ', ghiChu: 'Đã bỏ hết đồ khỏi hoá đơn' } });
     }
