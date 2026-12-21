@@ -67,7 +67,7 @@ html,body{margin:0;height:100%;background:#9d174d;overflow:hidden;font:16px/1.5 
     store.set('nk_app', 'https://script.google.com/macros/s/' + id + '/exec');
     const fr = document.createElement('iframe');
     fr.id = 'app'; fr.title = 'Ngân Kiều Clothing'; fr.allow = 'clipboard-write; camera';
-    fr.src = 'https://script.google.com/macros/s/' + id + '/exec';
+    const tk0 = store.get('nk_token'); fr.src = 'https://script.google.com/macros/s/' + id + '/exec' + (tk0 ? '?k=' + encodeURIComponent(tk0) : '');
     fr.addEventListener('load', () => setTimeout(() => { splash.style.opacity = '0'; setTimeout(() => { splash.style.display = 'none'; }, 400); }, 1500));
     document.body.appendChild(fr);
     // Giữ đăng nhập: app bên trong gửi / xin lại mã đăng nhập qua postMessage
