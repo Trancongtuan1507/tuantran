@@ -31,7 +31,8 @@ var LOCAL = (function () {
     cacheGet: function (k) { return store.getItem('mkc_' + k); },
     cachePut: function (k, v) { store.setItem('mkc_' + k, v); },
     cacheDel: function (k) { store.removeItem('mkc_' + k); },
-    lock: function (fn) { return fn(); }
+    lock: function (fn) { return fn(); },
+    savePhoto: function (dataUrl) { return dataUrl; }
   };
   var core = createCore(A);
   return {

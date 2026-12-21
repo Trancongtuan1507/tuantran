@@ -12,7 +12,7 @@ var SCHEMA = {
   LichHen:   ['Lịch hẹn', 'id khachId tenKhach sdt ngay gio thoiLuong:n dichVuIds thoId loai diaChi phiDiLai:n trangThai tienCoc:n hoaDonId ghiChu taoLuc nguoiTao'],
   HoaDon:    ['Hoá đơn', 'id ma ngay gio khachId tenKhach sdt lichHenId apHang:n tamTinh:n giamHang:n voucherMa giamVoucher:n diemDung:n giamDiem:n giamKhac:n doanhThu:n tip:n tipThoId daThu:n conNo:n diemCong:n thanhToan:j trangThai lyDoHuy nguoiLap ghiChu taoLuc'],
   HoaDonCT:  ['Hoá đơn chi tiết', 'id hoaDonId ngay loai refId ten sl:n donGia:n giam:n thanhTien:n thoId phanTramCong:n giaTriCong:n tienCong:n'],
-  DonThue:   ['Đơn thuê đồ', 'id ma hoaDonId khachId tenKhach sdt ngayLay gioLay ngayTra gioTra ngayGiao ngayTraThucTe trangThai tienCoc:n giayToCoc cocDaNhan:n truCoc:n cocHoan:n phiTre:n phiHuHong:n traDo:j ghiChu'],
+  DonThue:   ['Đơn thuê đồ', 'id ma hoaDonId khachId tenKhach sdt ngayLay gioLay ngayTra gioTra ngayGiao ngayTraThucTe trangThai tienCoc:n giayToCoc cocDaNhan:n truCoc:n cocHoan:n phiTre:n phiHuHong:n traDo:j anh:j ghiChu'],
   Goi:       ['Gói dịch vụ', 'id ten dichVuId soBuoi:n gia:n hanDung:n trangThai moTa'],
   GoiKhach:  ['Gói của khách', 'id khachId goiId ten dichVuId tongBuoi:n daDungNgoai:n ngayMua hanDung giaMua:n hoaDonId ghiChu'],
   Voucher:   ['Voucher', 'id ma ten loai giaTri:n toiThieu:n giamToiDa:n hanDung soLuong:n trangThai'],
@@ -101,5 +101,10 @@ var DEFAULT_SETTINGS = {
   danhMucThu: 'Thu khác,Thanh lý đồ,Góp vốn',
   dieuKhoan: '1. Khách kiểm tra đồ khi nhận; sau khi rời tiệm, tiệm không chịu trách nhiệm về hư hỏng phát sinh.\n2. Trả đồ đúng hạn; trễ hạn tính phí theo ngày như trên phiếu.\n3. Đồ bị bẩn nặng, rách, cháy, mất phụ kiện sẽ trừ vào tiền cọc theo mức độ.\n4. Mất đồ bồi thường theo giá trị món đồ.\n5. Tiền cọc hoàn lại ngay khi trả đồ đầy đủ, nguyên vẹn.',
   loiCamOn: 'Cảm ơn quý khách! Hẹn gặp lại ♥',
-  phanQuyen: DEFAULT_PERMS
+  phanQuyen: DEFAULT_PERMS,
+  thongBaoBat: false,
+  emailThongBao: '',
+  gioThongBao: '7,12,17',
+  tgToken: '',
+  tgChatId: ''
 };

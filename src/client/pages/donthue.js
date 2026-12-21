@@ -59,6 +59,8 @@ function viewRental(id) {
       </div>
       <div class="sec-t">Đồ thuê (${lines.length})</div>
       ${lines.map(l => { const it = G('DoThue', l.refId) || {}; const r = tra.find(x => x.doId === l.refId); return `<div class="kv"><span class="row gap-s">${itemThumb(it, 'sm')}<span><b>${esc(it.ma || '')}</b> ${esc(l.ten)}<br><small class="muted">${esc(it.loai || '')} · size ${esc(it.size || '')} · ${esc(it.mau || '')}${r ? ` · trả: <b>${esc(r.tinhTrang)}</b>${r.phi ? ' – phí ' + money(r.phi) : ''}` : ''}</small></span></span><b>${money(l.thanhTien)}</b></div>`; }).join('')}
+      <div class="sec-t row">📷 Ảnh tình trạng đồ – trước & sau<span class="sp"></span>${canEdit('donthue') && d.trangThai !== 'Huỷ' ? `<button class="btn sm" data-x="photos">Chụp / thêm ảnh</button>` : ''}</div>
+      ${beforeAfter(d)}
       <div class="sec-t">Tiền</div>
       <div class="kv"><span>Tiền thuê (HĐ)</span><b>${money(h.doanhThu)}</b></div>
       <div class="kv"><span>Khách đã trả</span><b>${money(h.daThu)}</b></div>
@@ -68,6 +70,7 @@ function viewRental(id) {
       ${d.trangThai === 'Đã trả' ? `${d.phiTre ? `<div class="kv"><span>Phí trễ hạn</span><b>${money(d.phiTre)}</b></div>` : ''}${d.phiHuHong ? `<div class="kv"><span>Phí hư hỏng / mất</span><b>${money(d.phiHuHong)}</b></div>` : ''}<div class="kv"><span>Trừ vào cọc</span><b>${money(d.truCoc)}</b></div><div class="kv em"><span>Đã hoàn cọc</span><b>${money(d.cocHoan)}</b></div>` : ''}
       ${d.ghiChu ? `<div class="note-box">${esc(d.ghiChu)}</div>` : ''}`,
     foot: `<button class="btn" data-x="print">🖨 In phiếu thuê</button>${canEdit('donthue') && ['Đã đặt', 'Đang thuê'].includes(d.trangThai) ? '<button class="btn" data-x="edit">✎ Sửa / gia hạn</button>' : ''}${canEdit('donthue') && d.trangThai === 'Đã đặt' && lv('hoadon_huy') >= 2 ? '<button class="btn ghost-danger" data-x="cancel">Huỷ đơn</button>' : ''}
+      ${['Đã đặt', 'Đang thuê'].includes(d.trangThai) && (d.sdt || custPhone(d.khachId)) ? '<button class="btn" data-x="msg">💬 Nhắn khách</button>' : ''}
       <span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button>
       ${canEdit('donthue') && d.trangThai === 'Đã đặt' ? `<button class="btn pri" data-x="give">${t('Giao đồ')}</button>` : ''}${canEdit('donthue') && d.trangThai === 'Đang thuê' ? `<button class="btn pri" data-x="back">${t('Nhận trả đồ')}</button>` : ''}`
   });
@@ -76,6 +79,8 @@ function viewRental(id) {
     e.preventDefault();
     const a = x.dataset.x;
     if (a === 'print') printContract(id);
+    if (a === 'photos') { m.close(); editPhotos(id); }
+    if (a === 'msg') { const al = buildAlerts(S.db, today(), nowMinutes()).find(x => x.donId === id); remindCustomer(al || alertForDon(d)); }
     if (a === 'inv') { m.close(); viewInvoice(d.hoaDonId); }
     if (a === 'edit') { m.close(); openInvoice({ id: d.hoaDonId }); }
     if (a === 'give') { m.close(); handOver(id); }
@@ -101,11 +106,13 @@ function handOver(id) {
     { k: 'giayToCoc', l: 'Giấy tờ giữ lại', def: d.giayToCoc, list: ['CCCD', 'Bằng lái xe', 'Không giữ giấy tờ'] },
     { k: 'thuThem', l: `Thu thêm tiền thuê (khách còn nợ ${money(h.conNo)})`, type: 'money', def: h.conNo || 0 },
     { k: 'ptThue', l: 'Hình thức thu tiền thuê', type: 'select', opts: csv(S.set.phuongThuc) },
-    { k: 'ghiChu', l: 'Ghi chú tình trạng đồ khi giao', type: 'textarea', full: true, rows: 2, def: d.ghiChu }
+    { k: 'ghiChu', l: 'Ghi chú tình trạng đồ khi giao', type: 'textarea', full: true, rows: 2, def: d.ghiChu },
+    { type: 'html', full: true, html: `<div class="fsec">📷 Chụp ảnh đồ lúc giao</div><p class="muted mt-0 sm-t">Chụp toàn thân và các chỗ dễ hư (ren, đuôi, khoá kéo, vết có sẵn) ngay trước mặt khách – dùng để đối chiếu khi khách trả.</p>
+      ${lines.map(l => { const it = G('DoThue', l.refId) || {}; return `<div class="ph-row"><div class="ph-row-h">${itemThumb(it, 'xs')}<b>${esc(it.ma || '')}</b> ${esc(l.ten)}</div>${photoStrip(`giao_${d.id}_${l.refId}`, photosOf(d, 'giao', l.refId))}</div>`; }).join('')}` }
   ];
   editModal({
     title: '📦 Giao đồ – ' + esc(d.ma), fields: f, onSave: async v => {
-      const ops = [{ op: 'save', table: 'DonThue', row: { id, trangThai: 'Đang thuê', ngayGiao: today(), cocDaNhan: v.cocDaNhan, giayToCoc: v.giayToCoc, ghiChu: v.ghiChu + (v.cocDaNhan ? '' : ''), tienCoc: v.cocDaNhan || d.tienCoc }, ctx: 'giaoDo' }];
+      const ops = [{ op: 'save', table: 'DonThue', row: { id, trangThai: 'Đang thuê', ngayGiao: today(), cocDaNhan: v.cocDaNhan, giayToCoc: v.giayToCoc, ghiChu: v.ghiChu, tienCoc: v.cocDaNhan || d.tienCoc, anh: collectPhotos(d, ['giao'], lines) }, ctx: 'giaoDo' }];
       if (v.thuThem > 0) {
         const hh = JSON.parse(JSON.stringify(h));
         hh.thanhToan = (hh.thanhToan || []).concat([{ pt: v.ptThue, soTien: v.thuThem, ngay: today() }]);
@@ -129,7 +136,8 @@ function receiveReturn(id) {
     body: `<div class="note-box">Khách <b>${esc(custName(d.khachId) || d.tenKhach)}</b> · hẹn trả ${dmy(d.ngayTra)} ${late ? `· <span class="warn-t">trễ ${late} ngày</span>` : '· đúng hạn'}</div>
       <div class="sec-t">Kiểm tra từng món</div>
       ${R0.map((r, i) => `<div class="ret-row" data-ri="${i}">${itemThumb(r.it, 'sm')}<div class="grow"><b>${esc(r.it.ma || '')}</b> ${esc(r.ten)}<br><small class="muted">cọc món ${money(r.it.tienCoc)} · giá trị ${money(r.it.giaVon)}</small></div>
-        <select class="inp sm" data-rt="tinhTrang">${optHTML(TINH_TRANG, 'Tốt')}</select><input class="inp sm money w-120" data-rt="phi" placeholder="Phí" value="0"><input class="inp sm" data-rt="ghiChu" placeholder="Ghi chú (vết bẩn, rách...)"></div>`).join('')}
+        <select class="inp sm" data-rt="tinhTrang">${optHTML(TINH_TRANG, 'Tốt')}</select><input class="inp sm money w-120" data-rt="phi" placeholder="Phí" value="0"><input class="inp sm" data-rt="ghiChu" placeholder="Ghi chú (vết bẩn, rách...)">
+        <div class="ba-g full"><div><small>Lúc giao (trước)</small>${photoStrip(`giao_${d.id}_${r.doId}`, photosOf(d, 'giao', r.doId), { edit: false, empty: 'Không có ảnh lúc giao' })}</div><div><small>Lúc khách trả (sau) – chụp lại để đối chiếu</small>${photoStrip(`tra_${d.id}_${r.doId}`, photosOf(d, 'tra', r.doId))}</div></div></div>`).join('')}
       <div class="grid g3 mt">
         <label class="fld"><span>Phí trễ hạn (${late} ngày)</span><input class="inp money" id="rLate" value="${num(lateFee)}"></label>
         <label class="fld"><span>Phí hư hỏng / mất</span><input class="inp money" id="rDmg" value="0" readonly></label>
@@ -184,7 +192,7 @@ function receiveReturn(id) {
       newLines.forEach(l => ops.push({ op: 'save', table: 'HoaDonCT', row: l, ctx: 'traDo' }));
       ops.push({ op: 'save', table: 'HoaDon', row: { id: h.id, thanhToan: hh.thanhToan, tamTinh: hh.tamTinh, doanhThu: hh.doanhThu, daThu: hh.daThu, conNo: hh.conNo, diemCong: hh.diemCong, trangThai: hh.trangThai }, ctx: 'traDo' });
       // 2. đơn thuê
-      ops.push({ op: 'save', table: 'DonThue', row: { id, trangThai: 'Đã trả', ngayTraThucTe: today(), phiTre: c.lf, phiHuHong: c.dmg, truCoc: c.tru, cocHoan: c.hoan, traDo: R0.map(r => ({ doId: r.doId, tinhTrang: r.tinhTrang, phi: r.phi, ghiChu: r.ghiChu })) }, ctx: 'traDo' });
+      ops.push({ op: 'save', table: 'DonThue', row: { id, trangThai: 'Đã trả', ngayTraThucTe: today(), phiTre: c.lf, phiHuHong: c.dmg, truCoc: c.tru, cocHoan: c.hoan, traDo: R0.map(r => ({ doId: r.doId, tinhTrang: r.tinhTrang, phi: r.phi, ghiChu: r.ghiChu })), anh: collectPhotos(d, ['tra'], lines) }, ctx: 'traDo' });
       // 3. trạng thái đồ + phiếu giặt
       const wash = $('#rWash', m).checked;
       R0.forEach(r => {

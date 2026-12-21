@@ -2,13 +2,13 @@
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Quản lý tiệm Makeup & Cho thuê đồ')
+    .setTitle('Ngân Kiều Clothing – Quản lý tiệm')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('💄 Tiệm Makeup')
+  SpreadsheetApp.getUi().createMenu('👗 Ngân Kiều Clothing')
     .addItem('Khởi tạo / cập nhật cấu trúc sheet', 'setup')
     .addItem('Đặt lại mật khẩu admin = 123456', 'resetAdminPassword')
     .addToUi();
@@ -141,8 +141,72 @@ function SheetsAdapter_() {
       var lock = LockService.getScriptLock();
       lock.waitLock(25000);
       try { return fn(); } finally { lock.releaseLock(); }
+    },
+    savePhoto: function (dataUrl, name) {
+      var m = dataUrl.match(/^data:(image\/\w+);base64,(.*)$/);
+      var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name || 'anh.jpg');
+      var file = photoFolder_().createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1200';
+    },
+    notify: function (action) {
+      var has = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'notifyJob'; });
+      if (action === 'on' && !has.length) ScriptApp.newTrigger('notifyJob').timeBased().everyHours(1).create();
+      if (action === 'off') has.forEach(function (t) { ScriptApp.deleteTrigger(t); });
+      if (action === 'test') return notifySend_(true);
+      return { on: action === 'on' || (action !== 'off' && has.length > 0) };
     }
   };
+}
+
+/* ===== Ảnh đồ: thư mục Google Drive nằm cạnh file Sheet ===== */
+function photoFolder_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('photoFolder');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  var f = DriveApp.createFolder(SpreadsheetApp.getActive().getName() + ' – Ảnh đồ thuê');
+  props.setProperty('photoFolder', f.getId());
+  return f;
+}
+
+/* ===== Thông báo nhắc việc: chạy mỗi giờ, gửi vào các giờ cài trong Cài đặt ===== */
+function notifyJob() {
+  var tz = Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh';
+  var hour = +Utilities.formatDate(new Date(), tz, 'H');
+  var set = notifySettings_();
+  var hours = String(set.gioThongBao || '').split(/[^0-9]+/).filter(String).map(Number);
+  if (hours.indexOf(hour) < 0) return;
+  var key = 'sent_' + Utilities.formatDate(new Date(), tz, 'yyyyMMddH'), props = PropertiesService.getScriptProperties();
+  if (props.getProperty(key)) return;
+  notifySend_(false);
+  props.setProperty(key, '1');
+}
+function notifySettings_() {
+  var A = SheetsAdapter_(), m = {};
+  A.rows('CaiDat').forEach(function (r) { m[r.id] = r.value; });
+  return m;
+}
+function notifySend_(test) {
+  var A = SheetsAdapter_(), set = notifySettings_(), tz = Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh';
+  var now = new Date(), td = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  var nowMin = (+Utilities.formatDate(now, tz, 'H')) * 60 + (+Utilities.formatDate(now, tz, 'm'));
+  var tables = {};
+  ['DonThue', 'HoaDonCT', 'DoThue', 'GiatUi', 'LichHen', 'KhachHang'].forEach(function (t) { tables[t] = A.rows(t); });
+  var list = buildAlerts(tables, td, nowMin).filter(function (a) { return a.loai !== 'lich'; });
+  var shop = set.tenTiem || 'Tiệm';
+  var text = alertsDigest(list, shop, td);
+  if (!text) { if (!test) return { sent: 0 }; text = '✅ ' + shop + ': hôm nay không có việc cần nhắc. (Tin nhắn thử)'; }
+  var sent = [];
+  var emails = String(set.emailThongBao || '').split(/[,;\s]+/).filter(function (e) { return /@/.test(e); });
+  if (emails.length) {
+    MailApp.sendEmail(emails.join(','), '🔔 ' + shop + ': ' + (list.length ? list.length + ' việc cần làm' : 'nhắc việc'), text);
+    sent.push('email');
+  }
+  if (set.tgToken && set.tgChatId) {
+    UrlFetchApp.fetch('https://api.telegram.org/bot' + set.tgToken + '/sendMessage', { method: 'post', payload: { chat_id: set.tgChatId, text: text }, muteHttpExceptions: true });
+    sent.push('Telegram');
+  }
+  if (test && !sent.length) throw new Error('Chưa nhập email hoặc Telegram để nhận thông báo.');
+  return { sent: list.length, kenh: sent };
 }
 
 /** Chạy 1 lần: tạo đủ các sheet, cài đặt mặc định và tài khoản admin / 123456. */

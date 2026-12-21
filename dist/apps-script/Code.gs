@@ -13,7 +13,7 @@ var SCHEMA = {
   LichHen:   ['Lịch hẹn', 'id khachId tenKhach sdt ngay gio thoiLuong:n dichVuIds thoId loai diaChi phiDiLai:n trangThai tienCoc:n hoaDonId ghiChu taoLuc nguoiTao'],
   HoaDon:    ['Hoá đơn', 'id ma ngay gio khachId tenKhach sdt lichHenId apHang:n tamTinh:n giamHang:n voucherMa giamVoucher:n diemDung:n giamDiem:n giamKhac:n doanhThu:n tip:n tipThoId daThu:n conNo:n diemCong:n thanhToan:j trangThai lyDoHuy nguoiLap ghiChu taoLuc'],
   HoaDonCT:  ['Hoá đơn chi tiết', 'id hoaDonId ngay loai refId ten sl:n donGia:n giam:n thanhTien:n thoId phanTramCong:n giaTriCong:n tienCong:n'],
-  DonThue:   ['Đơn thuê đồ', 'id ma hoaDonId khachId tenKhach sdt ngayLay gioLay ngayTra gioTra ngayGiao ngayTraThucTe trangThai tienCoc:n giayToCoc cocDaNhan:n truCoc:n cocHoan:n phiTre:n phiHuHong:n traDo:j ghiChu'],
+  DonThue:   ['Đơn thuê đồ', 'id ma hoaDonId khachId tenKhach sdt ngayLay gioLay ngayTra gioTra ngayGiao ngayTraThucTe trangThai tienCoc:n giayToCoc cocDaNhan:n truCoc:n cocHoan:n phiTre:n phiHuHong:n traDo:j anh:j ghiChu'],
   Goi:       ['Gói dịch vụ', 'id ten dichVuId soBuoi:n gia:n hanDung:n trangThai moTa'],
   GoiKhach:  ['Gói của khách', 'id khachId goiId ten dichVuId tongBuoi:n daDungNgoai:n ngayMua hanDung giaMua:n hoaDonId ghiChu'],
   Voucher:   ['Voucher', 'id ma ten loai giaTri:n toiThieu:n giamToiDa:n hanDung soLuong:n trangThai'],
@@ -102,7 +102,12 @@ var DEFAULT_SETTINGS = {
   danhMucThu: 'Thu khác,Thanh lý đồ,Góp vốn',
   dieuKhoan: '1. Khách kiểm tra đồ khi nhận; sau khi rời tiệm, tiệm không chịu trách nhiệm về hư hỏng phát sinh.\n2. Trả đồ đúng hạn; trễ hạn tính phí theo ngày như trên phiếu.\n3. Đồ bị bẩn nặng, rách, cháy, mất phụ kiện sẽ trừ vào tiền cọc theo mức độ.\n4. Mất đồ bồi thường theo giá trị món đồ.\n5. Tiền cọc hoàn lại ngay khi trả đồ đầy đủ, nguyên vẹn.',
   loiCamOn: 'Cảm ơn quý khách! Hẹn gặp lại ♥',
-  phanQuyen: DEFAULT_PERMS
+  phanQuyen: DEFAULT_PERMS,
+  thongBaoBat: false,
+  emailThongBao: '',
+  gioThongBao: '7,12,17',
+  tgToken: '',
+  tgChatId: ''
 };
 
 /* ---- shared/core.js ---- */
@@ -224,6 +229,7 @@ function createCore(A) {
         out[t] = list.map(clone);
       });
       out.NhanVien.forEach(function (r) { r.coTaiKhoan = !!r.matKhauHash; delete r.matKhauHash; });
+      if (role !== 'admin') out.CaiDat = out.CaiDat.map(function (r) { return r.id === 'tgToken' ? { id: r.id, value: r.value ? '•••' : '' } : r; });
       if (ownOnly(role)) {
         var me = u.id;
         out.LichHen = out.LichHen.filter(function (r) { return r.thoId === me; });
@@ -296,6 +302,22 @@ function createCore(A) {
       });
     },
 
+    /* Lưu ảnh chụp đồ (lúc giao / lúc trả). Bản Sheets: lưu vào Google Drive; bản demo: giữ ngay trong dữ liệu. */
+    uploadPhoto: function (token, dataUrl, name) {
+      var u = sessionUser(token);
+      if (level(u.vaiTro, 'donthue') < 2 && level(u.vaiTro, 'dothue') < 2) throw new Error('Bạn không có quyền thêm ảnh đồ.');
+      if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(dataUrl))) throw new Error('Ảnh không hợp lệ.');
+      if (String(dataUrl).length > 4e6) throw new Error('Ảnh quá lớn.');
+      return A.savePhoto(String(dataUrl), String(name || 'anh').replace(/[^\w.-]+/g, '_').slice(0, 80));
+    },
+    /* Bật / tắt / gửi thử thông báo nhắc việc (email + Telegram) – chỉ chủ tiệm */
+    notify: function (token, action) {
+      var u = sessionUser(token);
+      if (level(u.vaiTro, 'caidat') < 2) throw new Error('Chỉ chủ tiệm được cài thông báo.');
+      if (!A.notify) throw new Error('Thông báo email / Telegram chỉ chạy trên bản Google Sheets.');
+      return A.notify(action);
+    },
+
     setPassword: function (token, staffId, pw) {
       return A.lock(function () {
         var u = sessionUser(token);
@@ -323,18 +345,103 @@ function createCore(A) {
   };
 }
 
+/* ---- shared/alerts.js ---- */
+/* ===== Thông báo nhắc việc: dùng chung cho chuông trong app và email/Telegram từ máy chủ =====
+ * tables: { DonThue, HoaDonCT, DoThue, GiatUi, LichHen, KhachHang } (mảng dòng)
+ * td: 'yyyy-mm-dd' hôm nay, nowMin: số phút từ 0h
+ * Trả về mảng { lv: 'r'|'o'|'b', loai, tieuDe, moTa, gio, donId, khachId, sdt, ten, nhan }
+ */
+function alertAddDays(d, n) {
+  var p = String(d).split('-'), x = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+  return x.getUTCFullYear() + '-' + ('0' + (x.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + x.getUTCDate()).slice(-2);
+}
+function alertDiff(a, b) {
+  var pa = String(a).split('-'), pb = String(b).split('-');
+  return Math.round((Date.UTC(+pb[0], +pb[1] - 1, +pb[2]) - Date.UTC(+pa[0], +pa[1] - 1, +pa[2])) / 864e5);
+}
+function alertDm(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''; }
+function alertMin(hm) { var p = String(hm || '').split(':'); return p.length > 1 ? (+p[0]) * 60 + (+p[1]) : null; }
+
+function buildAlerts(tables, td, nowMin) {
+  var out = [], mai = alertAddDays(td, 1);
+  var T = function (k) { return tables[k] || []; };
+  var doById = {}, khById = {};
+  T('DoThue').forEach(function (d) { doById[d.id] = d; });
+  T('KhachHang').forEach(function (k) { khById[k.id] = k; });
+  var itemsOf = function (don) {
+    return T('HoaDonCT').filter(function (l) { return l.hoaDonId === don.hoaDonId && l.loai === 'thue'; })
+      .map(function (l) { var d = doById[l.refId] || {}; return (d.ma ? d.ma + ' ' : '') + (d.ten || l.ten); });
+  };
+  var base = function (don) {
+    var k = khById[don.khachId] || {};
+    return { donId: don.id, khachId: don.khachId, ten: k.ten || don.tenKhach || 'Khách lẻ', sdt: don.sdt || k.sdt || '', ma: don.ma, mon: itemsOf(don) };
+  };
+  T('DonThue').forEach(function (don) {
+    var a;
+    if (don.trangThai === 'Đang thuê') {
+      var late = alertDiff(don.ngayTra, td), m = alertMin(don.gioTra);
+      if (late > 0) a = { lv: 'r', loai: 'quaHan', tieuDe: 'Quá hạn trả ' + late + ' ngày', gio: alertDm(don.ngayTra) + ' ' + (don.gioTra || ''), sx: 0 };
+      else if (don.ngayTra === td) a = { lv: m !== null && nowMin > m ? 'r' : 'o', loai: 'traHomNay', tieuDe: m !== null && nowMin > m ? 'Đã quá giờ trả hôm nay' : 'Hạn trả đồ hôm nay', gio: don.gioTra || '', sx: 1 };
+      else if (don.ngayTra === mai) a = { lv: 'b', loai: 'traMai', tieuDe: 'Ngày mai đến hạn trả', gio: 'Mai ' + (don.gioTra || ''), sx: 4 };
+      if (a) a.nhan = 'Nhận đồ';
+    } else if (don.trangThai === 'Đã đặt') {
+      if (don.ngayLay < td) a = { lv: 'r', loai: 'treGiao', tieuDe: 'Trễ giao đồ ' + alertDiff(don.ngayLay, td) + ' ngày', gio: alertDm(don.ngayLay), sx: 0 };
+      else if (don.ngayLay === td) a = { lv: 'o', loai: 'giaoHomNay', tieuDe: 'Giao đồ hôm nay', gio: don.gioLay || '', sx: 2 };
+      else if (don.ngayLay === mai) a = { lv: 'b', loai: 'giaoMai', tieuDe: 'Ngày mai giao đồ – chuẩn bị, ủi đồ', gio: 'Mai ' + (don.gioLay || ''), sx: 5 };
+      if (a) a.nhan = 'Giao đồ';
+    }
+    if (a) { var b = base(don); for (var k in b) a[k] = b[k]; a.moTa = b.ten + ' · ' + b.mon.join(', '); out.push(a); }
+  });
+  T('GiatUi').forEach(function (g) {
+    if (g.trangThai === 'Xong' || !g.ngayHen || g.ngayHen > td) return;
+    var d = doById[g.doId] || {};
+    out.push({ lv: g.ngayHen < td ? 'r' : 'o', loai: 'giat', tieuDe: (g.ngayHen < td ? 'Giặt/sửa trễ hẹn' : 'Hẹn lấy đồ giặt/sửa hôm nay'), moTa: (d.ma || '') + ' ' + (d.ten || '') + ' · ' + (g.noiLam || ''), gio: alertDm(g.ngayHen), doId: g.doId, sx: 3 });
+  });
+  T('LichHen').forEach(function (l) {
+    if (l.ngay !== td || l.trangThai !== 'Đã đặt') return;
+    var m = alertMin(l.gio); if (m === null || m - nowMin > 120 || m - nowMin < -30) return;
+    var k = khById[l.khachId] || {};
+    out.push({ lv: m < nowMin ? 'r' : 'o', loai: 'lich', tieuDe: m < nowMin ? 'Khách makeup chưa đến' : 'Lịch makeup sắp tới', moTa: (k.ten || l.tenKhach || '') + (l.loai === 'Makeup tận nơi' ? ' · tận nơi ' + (l.diaChi || '') : ''), gio: l.gio, lichId: l.id, khachId: l.khachId, sdt: l.sdt || k.sdt || '', ten: k.ten || l.tenKhach, sx: 1 });
+  });
+  var rank = { r: 0, o: 1, b: 2 };
+  return out.sort(function (a, b) { return rank[a.lv] - rank[b.lv] || a.sx - b.sx || String(a.gio).localeCompare(String(b.gio)); });
+}
+
+/* Tin nhắn nhắc khách (dán vào Zalo / SMS) */
+function remindText(a, shop) {
+  var mon = (a.mon || []).join(', ');
+  var chao = 'Chào chị ' + (a.ten || '') + ', ' + (shop || 'tiệm') + ' xin nhắc: ';
+  if (a.loai === 'quaHan') return chao + 'đơn thuê ' + a.ma + ' (' + mon + ') đã quá hạn trả từ ' + a.gio.trim() + '. Chị sắp xếp mang đồ trả giúp tiệm trong hôm nay nhé, phí trễ hạn sẽ tính theo quy định. Cảm ơn chị!';
+  if (a.loai === 'traHomNay') return chao + 'hôm nay là hạn trả đồ đơn ' + a.ma + ' (' + mon + ')' + (a.gio ? ' trước ' + a.gio : '') + '. Chị nhớ mang theo đủ phụ kiện để nhận lại cọc nhé. Cảm ơn chị!';
+  if (a.loai === 'traMai') return chao + 'ngày mai (' + a.gio.replace('Mai ', '') + ') là hạn trả đồ đơn ' + a.ma + ' (' + mon + '). Chị nhớ mang trả đúng hẹn để nhận lại cọc nhé. Cảm ơn chị!';
+  if (a.loai === 'giaoMai' || a.loai === 'giaoHomNay' || a.loai === 'treGiao') return chao + 'đồ thuê đơn ' + a.ma + ' (' + mon + ') đã sẵn sàng, hẹn chị nhận ' + (a.loai === 'giaoMai' ? 'ngày mai ' : 'hôm nay ') + a.gio.replace('Mai ', '') + '. Chị nhớ mang theo giấy tờ đặt cọc nhé!';
+  if (a.loai === 'nhacTra') return chao + 'đơn thuê ' + a.ma + ' (' + mon + ') hẹn trả lúc ' + a.gio + '. Chị nhớ mang trả đúng hẹn kèm đủ phụ kiện để nhận lại cọc nhé. Cảm ơn chị!';
+  if (a.loai === 'nhacLay') return chao + 'đồ thuê đơn ' + a.ma + ' (' + mon + ') hẹn chị nhận lúc ' + a.gio + '. Chị nhớ mang theo giấy tờ đặt cọc nhé!';
+  if (a.loai === 'lich') return chao + 'chị có lịch makeup hôm nay lúc ' + a.gio + '. Tiệm đã chuẩn bị sẵn sàng, chị đến đúng giờ giúp tiệm nhé!';
+  return chao;
+}
+
+/* Bản tin gửi email / Telegram cho chủ tiệm */
+function alertsDigest(list, shop, td) {
+  if (!list.length) return '';
+  var icon = { r: '🔴', o: '🟠', b: '🔵' };
+  return '🔔 ' + shop + ' – nhắc việc ' + alertDm(td) + '\n\n' + list.map(function (a) {
+    return icon[a.lv] + ' ' + a.tieuDe + (a.gio ? ' (' + String(a.gio).trim() + ')' : '') + '\n    ' + a.moTa + (a.sdt ? ' · ☎ ' + a.sdt : '');
+  }).join('\n') + '\n\nMở app để xử lý.';
+}
+
 /* ---- server/server.js ---- */
 /* ===== Google Apps Script: webapp + Google Sheets làm cơ sở dữ liệu ===== */
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Quản lý tiệm Makeup & Cho thuê đồ')
+    .setTitle('Ngân Kiều Clothing – Quản lý tiệm')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('💄 Tiệm Makeup')
+  SpreadsheetApp.getUi().createMenu('👗 Ngân Kiều Clothing')
     .addItem('Khởi tạo / cập nhật cấu trúc sheet', 'setup')
     .addItem('Đặt lại mật khẩu admin = 123456', 'resetAdminPassword')
     .addToUi();
@@ -467,8 +574,72 @@ function SheetsAdapter_() {
       var lock = LockService.getScriptLock();
       lock.waitLock(25000);
       try { return fn(); } finally { lock.releaseLock(); }
+    },
+    savePhoto: function (dataUrl, name) {
+      var m = dataUrl.match(/^data:(image\/\w+);base64,(.*)$/);
+      var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name || 'anh.jpg');
+      var file = photoFolder_().createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1200';
+    },
+    notify: function (action) {
+      var has = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'notifyJob'; });
+      if (action === 'on' && !has.length) ScriptApp.newTrigger('notifyJob').timeBased().everyHours(1).create();
+      if (action === 'off') has.forEach(function (t) { ScriptApp.deleteTrigger(t); });
+      if (action === 'test') return notifySend_(true);
+      return { on: action === 'on' || (action !== 'off' && has.length > 0) };
     }
   };
+}
+
+/* ===== Ảnh đồ: thư mục Google Drive nằm cạnh file Sheet ===== */
+function photoFolder_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('photoFolder');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  var f = DriveApp.createFolder(SpreadsheetApp.getActive().getName() + ' – Ảnh đồ thuê');
+  props.setProperty('photoFolder', f.getId());
+  return f;
+}
+
+/* ===== Thông báo nhắc việc: chạy mỗi giờ, gửi vào các giờ cài trong Cài đặt ===== */
+function notifyJob() {
+  var tz = Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh';
+  var hour = +Utilities.formatDate(new Date(), tz, 'H');
+  var set = notifySettings_();
+  var hours = String(set.gioThongBao || '').split(/[^0-9]+/).filter(String).map(Number);
+  if (hours.indexOf(hour) < 0) return;
+  var key = 'sent_' + Utilities.formatDate(new Date(), tz, 'yyyyMMddH'), props = PropertiesService.getScriptProperties();
+  if (props.getProperty(key)) return;
+  notifySend_(false);
+  props.setProperty(key, '1');
+}
+function notifySettings_() {
+  var A = SheetsAdapter_(), m = {};
+  A.rows('CaiDat').forEach(function (r) { m[r.id] = r.value; });
+  return m;
+}
+function notifySend_(test) {
+  var A = SheetsAdapter_(), set = notifySettings_(), tz = Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh';
+  var now = new Date(), td = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  var nowMin = (+Utilities.formatDate(now, tz, 'H')) * 60 + (+Utilities.formatDate(now, tz, 'm'));
+  var tables = {};
+  ['DonThue', 'HoaDonCT', 'DoThue', 'GiatUi', 'LichHen', 'KhachHang'].forEach(function (t) { tables[t] = A.rows(t); });
+  var list = buildAlerts(tables, td, nowMin).filter(function (a) { return a.loai !== 'lich'; });
+  var shop = set.tenTiem || 'Tiệm';
+  var text = alertsDigest(list, shop, td);
+  if (!text) { if (!test) return { sent: 0 }; text = '✅ ' + shop + ': hôm nay không có việc cần nhắc. (Tin nhắn thử)'; }
+  var sent = [];
+  var emails = String(set.emailThongBao || '').split(/[,;\s]+/).filter(function (e) { return /@/.test(e); });
+  if (emails.length) {
+    MailApp.sendEmail(emails.join(','), '🔔 ' + shop + ': ' + (list.length ? list.length + ' việc cần làm' : 'nhắc việc'), text);
+    sent.push('email');
+  }
+  if (set.tgToken && set.tgChatId) {
+    UrlFetchApp.fetch('https://api.telegram.org/bot' + set.tgToken + '/sendMessage', { method: 'post', payload: { chat_id: set.tgChatId, text: text }, muteHttpExceptions: true });
+    sent.push('Telegram');
+  }
+  if (test && !sent.length) throw new Error('Chưa nhập email hoặc Telegram để nhận thông báo.');
+  return { sent: list.length, kenh: sent };
 }
 
 /** Chạy 1 lần: tạo đủ các sheet, cài đặt mặc định và tài khoản admin / 123456. */

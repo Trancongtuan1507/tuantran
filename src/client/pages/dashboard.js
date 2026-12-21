@@ -20,13 +20,16 @@ PAGES.dashboard = {
     const pk = R('GoiKhach').filter(g => pkgState(g).tt === 'Sắp hết hạn');
     const days = Array.from({ length: 14 }, (_, i) => addDays(td, i - 13));
     const byDay = groupBy(hd.filter(h => h.ngay >= days[0]), h => h.ngay);
-    const chart = barChart(days.map(d => ({ l: d.slice(8), t: weekday(d) + ' ' + dmy(d), v: sum(byDay[d] || [], 'doanhThu') })), { h: 170 });
+    const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    const series = days.map(d => ({ l: d.slice(8), s: d === td ? 'Nay' : WD[parseD(d).getDay()], t: weekday(d) + ' ' + dmy(d), v: sum(byDay[d] || [], 'doanhThu'), hl: d === td }));
+    const tot14 = sum(series, 'v'), best = series.reduce((a, b) => b.v > a.v ? b : a, series[0]);
+    const chart = `<div class="bc-sum"><span>Tổng 14 ngày<b>${money(tot14)}</b></span><span>Trung bình/ngày<b>${money(Math.round(tot14 / 14))}</b></span><span>Cao nhất<b>${short(best.v)} · ${dm(days[series.indexOf(best)])}</b></span></div>` + barChart(series, { h: 170 });
     const done = appts.filter(a => a.trangThai === 'Hoàn thành').length;
     const li = (html, act, id, cls = '') => `<div class="li ${cls}" ${act ? `data-act="${act}" data-id="${id}"` : ''}>${html}</div>`;
     const empty = s => `<div class="empty sm">${s}</div>`;
     const hr = +new Date().getHours(), greet = hr < 11 ? 'Chào buổi sáng' : hr < 14 ? 'Chào buổi trưa' : hr < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
     const qa = quickItems();
-    const hero = `<div class="m-hero"><div class="mh-top"><div><small>${t(greet)},</small><b>${esc(S.user.ten)} ✨</b></div>${avatar(S.user.ten, S.user.mau)}</div>
+    const hero = `<div class="m-hero"><div class="mh-top"><div><small>${t(greet)},</small><b>${esc(S.user.ten)} ✨</b></div><div class="row gap-s">${bellHTML()}${avatar(S.user.ten, S.user.mau)}</div></div>
       <div class="mh-card"><small>${t('Doanh thu hôm nay')}</small><div class="mh-v">${money(dtToday)}</div>
         <div class="mh-row"><span><b>${appts.length}</b>${t('lịch makeup')}</span><span><b>${giao.length}</b>${t('cần giao')}</span><span><b>${nhan.length}</b>${t('cần nhận')}</span></div></div>
       ${qa.length ? `<div class="mh-qa">${qa.map((x, i) => `<button class="qa q${i}" data-act="quickGo" data-id="${i}"><span>${icon(x[0])}</span>${esc(t(x[1]))}</button>`).join('')}</div>` : ''}</div>`;

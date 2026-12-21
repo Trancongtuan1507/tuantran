@@ -107,6 +107,7 @@ function viewItem(id) {
       ${it.ghiChu ? `<div class="note-box">${esc(it.ghiChu)}</div>` : ''}
       <div class="sec-t">Lịch sử thuê</div>
       ${hist.length ? hist.slice(0, 15).map(b => `<div class="kv click" data-act="openRental" data-id="${b.don.id}"><span><b>${esc(b.don.ma)}</b> · ${esc(custName(b.don.khachId) || b.don.tenKhach)}<br><small class="muted">${dmy(b.tu)} → ${dmy(b.den)}</small></span><span>${badge(rentalOf(b.don))} <b>${money(b.line.thanhTien)}</b></span></div>`).join('') : '<div class="empty">Chưa có lượt thuê</div>'}
+      ${(() => { const ds = R('DonThue').filter(x => (x.anh || []).some(p => p.doId === id)).sort((a, b) => b.ngayLay.localeCompare(a.ngayLay)).slice(0, 8); return ds.length ? `<div class="sec-t">📷 Ảnh tình trạng qua các lần thuê</div>${ds.map(x => `<div class="ba"><div class="ba-h"><b>${esc(x.ma)}</b> · ${esc(custName(x.khachId) || x.tenKhach)} <small class="muted">${dmy(x.ngayGiao || x.ngayLay)} → ${dmy(x.ngayTraThucTe || x.ngayTra)}</small>${(() => { const r = (x.traDo || []).find(y => y.doId === id); return r ? ` <span class="badge ${r.tinhTrang === 'Tốt' ? 'g' : r.tinhTrang.startsWith('Bẩn') ? 'o' : 'r'}">${esc(r.tinhTrang)}</span>` : ''; })()}</div><div class="ba-g"><div><small>Lúc giao</small>${photoStrip('hg_' + x.id + '_' + id, photosOf(x, 'giao', id), { edit: false, empty: '–' })}</div><div><small>Lúc trả</small>${photoStrip('ht_' + x.id + '_' + id, photosOf(x, 'tra', id), { edit: false, empty: '–' })}</div></div></div>`).join('')}` : ''; })()}
       <div class="sec-t">Giặt ủi & sửa</div>${R('GiatUi').filter(g => g.doId === id).slice(-5).reverse().map(g => `<div class="kv"><span>${esc(g.loai)} · ${esc(g.noiLam)}<br><small class="muted">${dmy(g.ngayGui)} → ${dmy(g.ngayXong || g.ngayHen)} ${esc(g.ghiChu)}</small></span><span>${badge(g.trangThai)} ${g.chiPhi ? money(g.chiPhi) : ''}</span></div>`).join('') || '<div class="empty">Chưa có</div>'}`,
     foot: `${canEdit('dothue') ? '<button class="btn" data-x="wash">🧺 Gửi giặt / sửa</button>' : ''}<span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button>${canEdit('donthue') && !['Mất', 'Hỏng', 'Ngừng cho thuê'].includes(it.trangThai) ? '<button class="btn" data-x="rent">👗 Cho thuê</button>' : ''}${canEdit('dothue') ? `<button class="btn pri" data-x="edit">✎ ${t('Sửa')}</button>` : ''}`
   });
@@ -131,10 +132,13 @@ function editItem(it = {}) {
       { k: 'giaThue', l: 'Giá thuê / lượt', type: 'money', req: true }, { k: 'soNgayGoi', l: 'Số ngày trong 1 lượt', type: 'number', def: 1 },
       { k: 'phiNgayThem', l: 'Phí mỗi ngày thêm / trễ', type: 'money', help: `Để 0 = tự tính ${S.set.phanTramTre}% giá thuê mỗi ngày trễ` }, { k: 'tienCoc', l: 'Tiền cọc thế chân', type: 'money' },
       { k: 'giaVon', l: 'Giá vốn (giá mua / may)', type: 'money', help: 'Dùng tính hoàn vốn và bồi thường khi mất' }, { k: 'ngayNhap', l: 'Ngày nhập', type: 'date', def: today() },
-      { k: 'anh', l: 'Link ảnh (Google Drive / web)', full: true, ph: 'https://...' }, { k: 'ghiChu', l: 'Ghi chú', type: 'textarea', full: true, rows: 2 }
+      { type: 'html', full: true, html: `<div class="fld"><span>Ảnh món đồ (chụp hoặc chọn từ máy – ảnh cuối cùng làm ảnh đại diện)</span>${photoStrip('itemAnh', it.anh ? [{ u: it.anh }] : [])}</div>` },
+      { k: 'anh', l: 'Hoặc dán link ảnh (Google Drive / web)', full: true, ph: 'https://...' }, { k: 'ghiChu', l: 'Ghi chú', type: 'textarea', full: true, rows: 2 }
     ],
     onSave: async v => {
       if (R('DoThue').some(x => x.id !== v.id && x.ma.toLowerCase() === v.ma.toLowerCase())) throw new Error('Mã đồ đã tồn tại');
+      const ph = PH.itemAnh || [];
+      if ((v.anh || '') === (it.anh || '')) v.anh = ph.length ? ph[ph.length - 1].u : '';
       if (v.anh && /drive\.google\.com\/file\/d\/([^/]+)/.test(v.anh)) v.anh = 'https://lh3.googleusercontent.com/d/' + v.anh.match(/\/d\/([^/]+)/)[1];
       await saveRow('DoThue', Object.assign({ id: uid() }, v));
     },

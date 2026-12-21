@@ -227,19 +227,19 @@ function attachAC(input, source, onPick, { keepText = false, minLen = 0 } = {}) 
 }
 
 /* ---------- Biểu đồ cột (1 chuỗi, có chú thích khi rê chuột) ---------- */
-function barChart(data, { h = 180, fmt = short, color = 'var(--pri)' } = {}) {
+function barChart(data, { h = 180, fmt = short } = {}) {
   if (!data.length) return '<div class="empty">Chưa có dữ liệu</div>';
-  const max = Math.max(...data.map(d => d.v), 1), W = Math.max(data.length * 34, 300), bw = Math.min(22, (W / data.length) * 0.62), step = W / data.length, top = 18, H = h;
-  const nice = niceMax(max), ticks = [0, nice / 2, nice];
-  const y = v => top + (H - top - 22) * (1 - v / nice);
-  const bars = data.map((d, i) => {
-    const x = i * step + (step - bw) / 2, yy = y(d.v), hh = Math.max(0, y(0) - yy);
-    const r = Math.min(4, hh / 2, bw / 2);
-    const path = hh > 0 ? `M${x},${y(0)} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + r} V${y(0)} Z` : '';
-    return `<g class="bar"><rect x="${i * step}" y="${top}" width="${step}" height="${H - top}" fill="transparent"><title>${esc(d.t || d.l)}: ${esc(fmt === short ? money(d.v) : fmt(d.v))}</title></rect>${path ? `<path d="${path}" fill="${color}" pointer-events="none"/>` : ''}${data.length <= 16 || i % Math.ceil(data.length / 16) === 0 ? `<text x="${i * step + step / 2}" y="${H - 6}" text-anchor="middle" class="ax">${esc(d.l)}</text>` : ''}</g>`;
+  const max = Math.max(...data.map(d => d.v), 0), nice = max > 0 ? niceMax(max) : 1, ticks = [nice, nice / 2, 0];
+  const imax = data.findIndex(d => d.v === max && max > 0), every = Math.ceil(data.length / 16);
+  const cols = data.map((d, i) => {
+    const pct = Math.max(0, d.v / nice * 100), showV = (i === imax || d.hl) && d.v > 0;
+    const showL = data.length <= 16 || i % every === 0 || d.hl;
+    return `<div class="bc-c ${d.hl ? 'hl' : ''}" tabindex="0"><div class="bc-tip"><b>${esc(d.t || d.l)}</b>${esc(money(d.v))}</div>
+      <div class="bc-a"><div class="bc-bar" style="height:${pct}%">${showV ? `<span class="bc-v">${esc(fmt(d.v))}</span>` : ''}</div></div>
+      <div class="bc-l">${showL ? `${esc(d.l)}${d.s ? `<small>${esc(d.s)}</small>` : ''}` : ''}</div></div>`;
   }).join('');
-  const grid = ticks.map(v => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="2" y="${y(v) - 3}" class="ax">${esc(fmt(v))}</text>`).join('');
-  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px">${grid}${bars}</svg></div>`;
+  return `<div class="bc" style="--h:${h}px"><div class="bc-y">${ticks.map(v => `<span>${v ? esc(fmt(v)) : '0'}</span>`).join('')}</div>
+    <div class="bc-plot"><div class="bc-grid">${ticks.map(() => '<i></i>').join('')}</div><div class="bc-cols">${cols}</div></div></div>`;
 }
 function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); const n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
 const meter = (v, max, cls = '') => `<span class="meter ${cls}"><i style="width:${Math.max(0, Math.min(100, max ? v / max * 100 : 0))}%"></i></span>`;

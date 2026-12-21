@@ -3,11 +3,11 @@
 const fs = require('fs'), path = require('path');
 const r = p => fs.readFileSync(path.join(__dirname, 'src', p), 'utf8');
 const pages = ['dashboard', 'lichhen', 'hoadon', 'donthue', 'dothue', 'khachhang', 'danhmuc', 'tiencong', 'baocao', 'caidat'];
-const js = ['shared/schema.js', 'shared/core.js', 'client/local-backend.js', 'client/util.js', 'client/ui.js', 'client/domain.js', 'client/main.js',
+const js = ['shared/schema.js', 'shared/core.js', 'shared/alerts.js', 'client/local-backend.js', 'client/util.js', 'client/ui.js', 'client/domain.js', 'client/main.js', 'client/photos.js', 'client/notify.js',
   ...pages.map(p => `client/pages/${p}.js`), 'client/seed.js'].map(f => `/* ---- ${f} ---- */\n` + r(f)).join('\n');
 if (/<\/script/i.test(js)) throw new Error('Mã JS chứa </script> – sẽ làm hỏng trang');
 const html = r('client/index.html').replace('/*STYLES*/', () => r('client/styles.css')).replace('/*SCRIPTS*/', () => js);
-const gs = ['shared/schema.js', 'shared/core.js', 'server/server.js'].map(f => `/* ---- ${f} ---- */\n` + r(f)).join('\n');
+const gs = ['shared/schema.js', 'shared/core.js', 'shared/alerts.js', 'server/server.js'].map(f => `/* ---- ${f} ---- */\n` + r(f)).join('\n');
 const out = path.join(__dirname, 'dist');
 fs.mkdirSync(path.join(out, 'apps-script'), { recursive: true });
 fs.writeFileSync(path.join(out, 'apps-script', 'Code.gs'), gs);

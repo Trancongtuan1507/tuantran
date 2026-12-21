@@ -116,6 +116,7 @@ function createCore(A) {
         out[t] = list.map(clone);
       });
       out.NhanVien.forEach(function (r) { r.coTaiKhoan = !!r.matKhauHash; delete r.matKhauHash; });
+      if (role !== 'admin') out.CaiDat = out.CaiDat.map(function (r) { return r.id === 'tgToken' ? { id: r.id, value: r.value ? '•••' : '' } : r; });
       if (ownOnly(role)) {
         var me = u.id;
         out.LichHen = out.LichHen.filter(function (r) { return r.thoId === me; });
@@ -186,6 +187,22 @@ function createCore(A) {
         A.flush();
         return res;
       });
+    },
+
+    /* Lưu ảnh chụp đồ (lúc giao / lúc trả). Bản Sheets: lưu vào Google Drive; bản demo: giữ ngay trong dữ liệu. */
+    uploadPhoto: function (token, dataUrl, name) {
+      var u = sessionUser(token);
+      if (level(u.vaiTro, 'donthue') < 2 && level(u.vaiTro, 'dothue') < 2) throw new Error('Bạn không có quyền thêm ảnh đồ.');
+      if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(dataUrl))) throw new Error('Ảnh không hợp lệ.');
+      if (String(dataUrl).length > 4e6) throw new Error('Ảnh quá lớn.');
+      return A.savePhoto(String(dataUrl), String(name || 'anh').replace(/[^\w.-]+/g, '_').slice(0, 80));
+    },
+    /* Bật / tắt / gửi thử thông báo nhắc việc (email + Telegram) – chỉ chủ tiệm */
+    notify: function (token, action) {
+      var u = sessionUser(token);
+      if (level(u.vaiTro, 'caidat') < 2) throw new Error('Chỉ chủ tiệm được cài thông báo.');
+      if (!A.notify) throw new Error('Thông báo email / Telegram chỉ chạy trên bản Google Sheets.');
+      return A.notify(action);
     },
 
     setPassword: function (token, staffId, pw) {

@@ -42,7 +42,7 @@ function showLogin(msg) {
     try {
       const r = await api('login', $('#lu').value, $('#lp').value);
       S.token = r.token; S.user = r.user; localStorage.setItem('mk_token', r.token);
-      await loadAll(); S.page = S.user.vaiTro === 'tho' ? 'lichhen' : 'dashboard'; renderShell();
+      await loadAll(); S.page = S.user.vaiTro === 'tho' ? 'lichhen' : 'dashboard'; renderShell(); bootAlerts();
     } catch (e) { fail(e); }
   };
   $('#lbtn').onclick = go;
@@ -67,7 +67,7 @@ function renderShell() {
     <aside class="side" id="side"><div class="brand">${logoSVG()}<div><b>${esc(S.set.tenTiem)}</b><small>Makeup & Cho thuê đồ</small></div></div><nav>${navHTML}</nav>
       <div class="side-foot">${IS_GAS ? '' : '<span class="demo-tag">Bản dùng thử</span>'}</div></aside>
     <div class="scrim" id="scrim"></div>
-    <main class="main"><header class="top"><button class="icon-btn burger" id="burger" aria-label="Menu">☰</button><div class="top-t"><h1 id="ptitle"></h1><small id="psub"></small></div><span class="sp"></span>
+    <main class="main"><header class="top"><button class="icon-btn burger" id="burger" aria-label="Menu">☰</button><div class="top-t"><h1 id="ptitle"></h1><small id="psub"></small></div><span class="sp"></span>${bellHTML()}
       <div class="top-r"><button class="btn sm ghost" id="langBtn">${S.lang === 'vi' ? 'EN' : 'VI'}</button><button class="user-chip" id="userBtn">${avatar(S.user.ten, S.user.mau)}<span><b>${esc(S.user.ten)}</b><small>${esc(roleName(S.user.vaiTro))}</small></span></button></div></header>
       <section class="content" id="content"></section></main>
     <nav class="tabbar" id="tabbar">${tabbarHTML()}</nav></div>`;
@@ -137,6 +137,7 @@ function render() {
   const c = $('#content'); if (!c) return;
   if (lv(S.page) < 1) S.page = NAV.flatMap(g => g[1]).map(x => x[0]).find(k => lv(k) >= 1) || 'dashboard';
   const P = PAGES[S.page];
+  updateBell();
   $$('.tb-a[data-page]').forEach(a => a.classList.toggle('on', a.dataset.page === S.page));
   document.body.dataset.page = S.page;
   $$('.nav-a').forEach(a => { a.classList.toggle('on', a.dataset.page === S.page); const k = a.dataset.page; const b = a.querySelector('.nb'); const nb = navBadge(k); if (b) b.outerHTML = nb || ''; else if (nb) a.insertAdjacentHTML('beforeend', nb); });
@@ -166,7 +167,7 @@ async function boot() {
     try { if (await api('demoIsEmpty')) { await api('demoInstall', buildSeed()); } } catch (e) { fail(e); }
   }
   if (tk) {
-    try { S.token = tk; await loadAll(); const h = location.hash.slice(1); S.page = PAGES[h] ? h : (S.user.vaiTro === 'tho' ? 'lichhen' : 'dashboard'); renderShell(); return; }
+    try { S.token = tk; await loadAll(); const h = location.hash.slice(1); S.page = PAGES[h] ? h : (S.user.vaiTro === 'tho' ? 'lichhen' : 'dashboard'); renderShell(); bootAlerts(); return; }
     catch (e) { localStorage.removeItem('mk_token'); }
   }
   showLogin();

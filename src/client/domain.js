@@ -5,6 +5,8 @@ const artists = () => staffList().filter(n => n.vaiTro === 'tho' || /makeup|tóc
 const staffName = id => (G('NhanVien', id) || {}).ten || '';
 const staffColor = id => (G('NhanVien', id) || {}).mau || colorOf(id || '');
 const custName = id => (G('KhachHang', id) || {}).ten || '';
+const custPhone = id => (G('KhachHang', id) || {}).sdt || '';
+const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 const svcNames = ids => csv(ids).map(id => (G('DichVu', id) || {}).ten).filter(Boolean).join(', ');
 const roleName = r => (ROLES.find(x => x[0] === r) || [r, r])[1];
 

@@ -4,10 +4,11 @@ PAGES.caidat = {
   sub: () => 'Thông tin tiệm, quy định thuê đồ, điểm & hạng thành viên, phân quyền',
   render() {
     const tab = curTab('cdT', 'shop'), ed = canEdit('caidat');
-    const head = tabs('cdT', [['shop', 'Thông tin tiệm'], ['rent', 'Quy định thuê đồ'], ['mem', 'Điểm & hạng'], ['list', 'Danh mục chọn'], ['perm', 'Phân quyền'], ['data', 'Dữ liệu'], ['log', 'Nhật ký']], 'shop');
+    const head = tabs('cdT', [['shop', 'Thông tin tiệm'], ['rent', 'Quy định thuê đồ'], ['mem', 'Điểm & hạng'], ['list', 'Danh mục chọn'], ['perm', 'Phân quyền'], ['noti', 'Thông báo'], ['data', 'Dữ liệu'], ['log', 'Nhật ký']], 'shop');
     if (tab === 'perm') return head + permPage(ed);
     if (tab === 'log') return head + table({ id: 'log', rows: R('NhatKy'), sort: 'luc', pageSize: 25, exportName: 'NhatKy', cols: [{ k: 'luc', l: 'Thời gian', r: x => esc(String(x.luc).replace('T', ' ')) }, { k: 'nguoi', l: 'Người' }, { k: 'hanhDong', l: 'Hành động', r: x => `<b>${esc(x.hanhDong)}</b>` }, { k: 'bang', l: 'Dữ liệu', v: x => SCHEMA[x.bang] ? SCHEMA[x.bang][0] : x.bang }, { k: 'chiTiet', l: 'Chi tiết' }] });
     if (tab === 'data') return head + dataPage();
+    if (tab === 'noti') return head + notiPage(ed);
     if (tab === 'mem') return head + card('Hạng thành viên & điểm thưởng', `<div class="grid g3">${setF({ k: 'diemMoi', l: 'Chi bao nhiêu được 1 điểm', type: 'money' })}${setF({ k: 'giaTriDiem', l: 'Giá trị 1 điểm khi đổi (₫)', type: 'money' })}<div></div></div>
       <div class="sec-t">Các hạng (tính theo tổng chi tiêu)</div><div id="tiers">${(S.set.hang || []).map((h, i) => tierRow(h, i)).join('')}</div>${ed ? `<button class="btn sm" id="addTier">＋ Thêm hạng</button>` : ''}${saveBtn(ed)}`);
     const F = {
@@ -22,6 +23,9 @@ PAGES.caidat = {
     return head + card('', `<div class="grid">${F.map(setF).join('')}</div>${saveBtn(ed)}`);
   },
   after(c) {
+    const ns = $('#ntSave', c), nt = $('#ntTest', c);
+    if (ns) ns.onclick = async () => { try { await saveNoti(false); render(); } catch (e) { fail(e); } };
+    if (nt) nt.onclick = async () => { try { await saveNoti(true); render(); } catch (e) { fail(e); } };
     const b = $('#setSave', c);
     if (b) b.onclick = async () => {
       const ops = [];
