@@ -10,13 +10,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ngân Kiều">
 <meta name="theme-color" content="#9d174d">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" type="image/png" href="icon-192.png">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/tuantran/icon-180.png">
+<link rel="icon" type="image/png" href="/tuantran/icon-192.png">
+<link rel="manifest" href="/tuantran/manifest.webmanifest">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#9d174d;overflow:hidden;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#fff}
-#app{position:fixed;left:0;right:0;bottom:0;top:env(safe-area-inset-top);width:100%;height:calc(100% - env(safe-area-inset-top));border:0;background:#fbf5f8}
+html,body{overflow:hidden}#app{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) - var(--off,0px));width:100%;height:calc(100% - env(safe-area-inset-top) + var(--off,0px));border:0;background:#fbf5f8}
 #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 20% 10%,#f472b6 0%,#db2777 38%,#9d174d 78%,#6b0f36 100%);transition:opacity .4s;z-index:2}
 #splash img{width:120px;height:120px;border-radius:28px;box-shadow:0 14px 40px rgba(60,0,25,.45)}
 #splash b{font-size:20px}#splash small{opacity:.8}
@@ -76,6 +76,11 @@ html,body{margin:0;height:100%;background:#9d174d;overflow:hidden;font:16px/1.5 
       const d = e.data || {};
       if (d.nk === 'ready') { splash.style.opacity = '0'; setTimeout(() => { splash.style.display = 'none'; }, 400); }
       if (d.nk === 'hello' && e.source) e.source.postMessage({ nk: 'launcher', token: store.get('nk_token') || '', standalone: !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches) }, e.origin);
+      /* Thanh "Ứng dụng này do một người dùng Google Apps Script tạo": app báo chiều cao thật, phần chênh là thanh đó → đẩy khung lên che đi */
+      if (d.nk === 'size' && d.h > 0) {
+        const off = Math.round(fr.getBoundingClientRect().height - d.h);
+        if (off >= 0 && off < 220) document.documentElement.style.setProperty('--off', off + 'px');
+      }
       if (d.nk === 'token') { if (d.token) store.set('nk_token', String(d.token).slice(0, 200)); else store.del('nk_token'); }
     });
   }

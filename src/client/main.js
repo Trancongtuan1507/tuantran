@@ -199,6 +199,9 @@ async function boot() {
   if (!tk && ln && ln.token) tk = ln.token;
   if (!tk) tk = await urlToken();
   tellTop({ nk: 'ready' });
+  /* báo chiều cao thật cho trang khởi động để nó giấu thanh thông báo của Google */
+  const sz = () => tellTop({ nk: 'size', h: window.innerHeight });
+  sz(); setTimeout(sz, 800); setTimeout(sz, 2500); window.addEventListener('resize', sz);
   if (!IS_GAS) {
     try { if (await api('demoIsEmpty')) { await api('demoInstall', buildSeed()); } } catch (e) { fail(e); }
   }
