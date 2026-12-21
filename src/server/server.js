@@ -271,11 +271,3 @@ function resetAdminPassword() {
   try { SpreadsheetApp.getUi().alert('Mật khẩu của "' + admin.tenDangNhap + '" đã đặt lại thành 123456'); } catch (e) {}
 }
 
-/* Chạy 1 lần trong trình soạn Apps Script (chọn capQuyen → ▶ Chạy) để cấp quyền Drive, email, Telegram */
-function capQuyen() {
-  photoFolder_();
-  MailApp.getRemainingDailyQuota();
-  try { UrlFetchApp.fetch('https://api.telegram.org', { muteHttpExceptions: true }); } catch (e) { }
-  ScriptApp.getProjectTriggers();
-  Logger.log('Đã cấp quyền xong: Drive (ảnh đồ), Email, Telegram, Lịch chạy.');
-}

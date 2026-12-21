@@ -1,3 +1,17 @@
+/* ---- server/tools.js ---- */
+/* ============================================================
+   NGÂN KIỀU CLOTHING – mã máy chủ
+   Lần đầu cài: chọn hàm capQuyen ở ô trên cùng → bấm ▶ Chạy → Cho phép.
+   ============================================================ */
+/* Chạy 1 lần trong trình soạn Apps Script (chọn capQuyen → ▶ Chạy) để cấp quyền Drive, email, Telegram */
+function capQuyen() {
+  photoFolder_();
+  MailApp.getRemainingDailyQuota();
+  try { UrlFetchApp.fetch('https://api.telegram.org', { muteHttpExceptions: true }); } catch (e) { }
+  ScriptApp.getProjectTriggers();
+  Logger.log('Đã cấp quyền xong: Drive (ảnh đồ), Email, Telegram, Lịch chạy.');
+}
+
 /* ---- shared/schema.js ---- */
 /* ===== Lược đồ dữ liệu: dùng chung cho Apps Script (Code.gs) và webapp ===== */
 // Mỗi bảng = 1 sheet. Dòng 1 là tên trường. Kiểu: s = chữ, n = số, j = JSON.
@@ -728,11 +742,3 @@ function resetAdminPassword() {
   try { SpreadsheetApp.getUi().alert('Mật khẩu của "' + admin.tenDangNhap + '" đã đặt lại thành 123456'); } catch (e) {}
 }
 
-/* Chạy 1 lần trong trình soạn Apps Script (chọn capQuyen → ▶ Chạy) để cấp quyền Drive, email, Telegram */
-function capQuyen() {
-  photoFolder_();
-  MailApp.getRemainingDailyQuota();
-  try { UrlFetchApp.fetch('https://api.telegram.org', { muteHttpExceptions: true }); } catch (e) { }
-  ScriptApp.getProjectTriggers();
-  Logger.log('Đã cấp quyền xong: Drive (ảnh đồ), Email, Telegram, Lịch chạy.');
-}

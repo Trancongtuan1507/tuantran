@@ -9,7 +9,7 @@ const b64 = (f, t) => JSON.stringify(`data:${t};base64,` + fs.readFileSync(path.
 const jsx = js.replace("'__LOGO_SM__'", () => b64('icon-120.png', 'image/png')).replace("'__LOGO_LG__'", () => b64('icon-512.jpg', 'image/jpeg'));
 if (/<\/script/i.test(jsx)) throw new Error('Mã JS chứa </script> – sẽ làm hỏng trang');
 const html = r('client/index.html').replace('/*STYLES*/', () => r('client/styles.css')).replace('/*SCRIPTS*/', () => jsx);
-const gs = ['shared/schema.js', 'shared/core.js', 'shared/alerts.js', 'server/server.js'].map(f => `/* ---- ${f} ---- */\n` + r(f)).join('\n');
+const gs = ['server/tools.js', 'shared/schema.js', 'shared/core.js', 'shared/alerts.js', 'server/server.js'].map(f => `/* ---- ${f} ---- */\n` + r(f)).join('\n');
 const out = path.join(__dirname, 'dist');
 fs.mkdirSync(path.join(out, 'apps-script'), { recursive: true });
 fs.writeFileSync(path.join(out, 'apps-script', 'Code.gs'), gs);
