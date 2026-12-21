@@ -349,6 +349,7 @@ body.modal-open{overflow:hidden}
 .mm-foot{text-align:center;margin-top:16px}
 
 .ph-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.btn.busy{opacity:.6;pointer-events:none}
 
 </style>
 </head>
@@ -1117,10 +1118,14 @@ function editModal({ title, fields, value = {}, onSave, onDelete, size = 'md', e
     body: `<div class="grid">${fields.map(f => fieldHTML(f, value)).join('')}</div>`,
     foot: `${onDelete ? `<button class="btn ghost-danger" data-del>${t('Xoá')}</button>` : ''}${extraFoot}<span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button><button class="btn pri" data-save>${t('Lưu')}</button>`
   });
-  m.querySelector('[data-save]').onclick = async () => {
+  const sb = m.querySelector('[data-save]');
+  sb.onclick = async () => {
+    if (sb.disabled) return; /* chặn bấm 2 lần → tạo trùng */
     const v = readFields(m, fields);
     if (!validate(m, fields, v)) return;
+    sb.disabled = true; sb.classList.add('busy');
     try { await onSave(Object.assign({}, value, v), m); m.close(); toast('Đã lưu'); render(); } catch (e) { fail(e); }
+    finally { sb.disabled = false; sb.classList.remove('busy'); }
   };
   if (onDelete) m.querySelector('[data-del]').onclick = async () => {
     if (!await confirmBox('Xoá mục này? Không thể hoàn tác.', { danger: true, ok: 'Xoá' })) return;
@@ -1721,7 +1726,7 @@ function render() {
 }
 window.addEventListener('hashchange', () => { const k = location.hash.slice(1); if (PAGES[k] && k !== S.page) { S.page = k; render(); } });
 document.addEventListener('click', e => {
-  const a = e.target.closest('[data-page]');
+  const a = e.target.closest('[data-page]:not(body)');
   if (a) { e.preventDefault(); go(a.dataset.page); }
   const l = e.target.closest('[data-lang]');
   if (l) { e.preventDefault(); S.lang = l.dataset.lang; localStorage.setItem('mk_lang', S.lang); showLogin(); }
@@ -1814,6 +1819,10 @@ function shrinkImage(file) {
     img.src = url;
   });
 }
+document.addEventListener('click', e => {
+  const lab = e.target.closest('.ph-add'); if (!lab || e.target.matches('input')) return;
+  const inp = lab.querySelector('input[type=file]'); if (inp) { e.preventDefault(); inp.click(); }
+});
 document.addEventListener('change', async e => {
   const inp = e.target.closest('[data-phin]'); if (!inp) return;
   const key = inp.dataset.phin, files = [...inp.files]; inp.value = '';

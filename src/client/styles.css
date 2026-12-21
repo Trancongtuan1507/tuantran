@@ -339,3 +339,4 @@ body.modal-open{overflow:hidden}
 .mm-foot{text-align:center;margin-top:16px}
 
 .ph-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.btn.busy{opacity:.6;pointer-events:none}

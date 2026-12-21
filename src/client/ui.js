@@ -96,10 +96,14 @@ function editModal({ title, fields, value = {}, onSave, onDelete, size = 'md', e
     body: `<div class="grid">${fields.map(f => fieldHTML(f, value)).join('')}</div>`,
     foot: `${onDelete ? `<button class="btn ghost-danger" data-del>${t('Xoá')}</button>` : ''}${extraFoot}<span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button><button class="btn pri" data-save>${t('Lưu')}</button>`
   });
-  m.querySelector('[data-save]').onclick = async () => {
+  const sb = m.querySelector('[data-save]');
+  sb.onclick = async () => {
+    if (sb.disabled) return; /* chặn bấm 2 lần → tạo trùng */
     const v = readFields(m, fields);
     if (!validate(m, fields, v)) return;
+    sb.disabled = true; sb.classList.add('busy');
     try { await onSave(Object.assign({}, value, v), m); m.close(); toast('Đã lưu'); render(); } catch (e) { fail(e); }
+    finally { sb.disabled = false; sb.classList.remove('busy'); }
   };
   if (onDelete) m.querySelector('[data-del]').onclick = async () => {
     if (!await confirmBox('Xoá mục này? Không thể hoàn tác.', { danger: true, ok: 'Xoá' })) return;

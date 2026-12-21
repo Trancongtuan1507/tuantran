@@ -151,7 +151,7 @@ function render() {
 }
 window.addEventListener('hashchange', () => { const k = location.hash.slice(1); if (PAGES[k] && k !== S.page) { S.page = k; render(); } });
 document.addEventListener('click', e => {
-  const a = e.target.closest('[data-page]');
+  const a = e.target.closest('[data-page]:not(body)');
   if (a) { e.preventDefault(); go(a.dataset.page); }
   const l = e.target.closest('[data-lang]');
   if (l) { e.preventDefault(); S.lang = l.dataset.lang; localStorage.setItem('mk_lang', S.lang); showLogin(); }

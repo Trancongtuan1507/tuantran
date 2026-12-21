@@ -32,6 +32,10 @@ function shrinkImage(file) {
     img.src = url;
   });
 }
+document.addEventListener('click', e => {
+  const lab = e.target.closest('.ph-add'); if (!lab || e.target.matches('input')) return;
+  const inp = lab.querySelector('input[type=file]'); if (inp) { e.preventDefault(); inp.click(); }
+});
 document.addEventListener('change', async e => {
   const inp = e.target.closest('[data-phin]'); if (!inp) return;
   const key = inp.dataset.phin, files = [...inp.files]; inp.value = '';
