@@ -7,7 +7,7 @@ var SCHEMA = {
   DichVu:    ['Dịch vụ', 'id ten nhom gia:n thoiLuong:n phanTramCong:n chuKyNhac:n moTa trangThai'],
   SanPham:   ['Sản phẩm & vật tư', 'id ma ten loai donVi giaBan:n giaVon:n tonToiThieu:n phanTramCong:n trangThai'],
   KhoPhieu:  ['Phiếu kho', 'id ngay sanPhamId loai soLuong:n donGia:n ghiChu nguoiLap'],
-  DoThue:    ['Đồ cho thuê', 'id ma ten loai size mau giaThue:n soNgayGoi:n phiNgayThem:n tienCoc:n giaVon:n ngayNhap trangThai anh ghiChu'],
+  DoThue:    ['Đồ cho thuê', 'id ma ten loai size mau giaThue:n soNgayGoi:n phiNgayThem:n tienCoc:n giaVon:n ngayNhap trangThai anh anhDs:j ghiChu'],
   GiatUi:    ['Giặt ủi & sửa đồ', 'id doId loai ngayGui ngayHen ngayXong noiLam chiPhi:n trangThai donThueId ghiChu'],
   LichHen:   ['Lịch hẹn', 'id khachId tenKhach sdt ngay gio thoiLuong:n dichVuIds thoId loai diaChi phiDiLai:n trangThai tienCoc:n hoaDonId ghiChu taoLuc nguoiTao'],
   HoaDon:    ['Hoá đơn', 'id ma ngay gio khachId tenKhach sdt lichHenId apHang:n tamTinh:n giamHang:n voucherMa giamVoucher:n diemDung:n giamDiem:n giamKhac:n doanhThu:n tip:n tipThoId daThu:n conNo:n diemCong:n thanhToan:j trangThai lyDoHuy nguoiLap ghiChu taoLuc'],

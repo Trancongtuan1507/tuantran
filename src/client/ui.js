@@ -102,7 +102,7 @@ function editModal({ title, fields, value = {}, onSave, onDelete, size = 'md', e
     const v = readFields(m, fields);
     if (!validate(m, fields, v)) return;
     sb.disabled = true; sb.classList.add('busy');
-    try { await onSave(Object.assign({}, value, v), m); m.close(); toast('Đã lưu'); render(); } catch (e) { fail(e); }
+    try { await phIdle(); await onSave(Object.assign({}, value, v), m); m.close(); toast('Đã lưu'); render(); } catch (e) { fail(e); }
     finally { sb.disabled = false; sb.classList.remove('busy'); }
   };
   if (onDelete) m.querySelector('[data-del]').onclick = async () => {
@@ -127,7 +127,7 @@ function table(cfg) {
   TBL[cfg.id] = cfg;
   const st = S.tbl[cfg.id] || (S.tbl[cfg.id] = { q: '', sk: cfg.sort || null, sd: cfg.sortDir || -1, p: 0 });
   const tools = cfg.noTools ? '' : `<div class="tbl-tools">${cfg.tools || ''}<span class="sp"></span>${cfg.noSearch ? '' : `<input class="inp search" data-tq placeholder="${t('Tìm...')}" value="${esc(st.q)}">`}${cfg.noExport ? '' : `<button class="btn sm" data-exp>⇩ ${t('Xuất Excel')}</button>`}</div>`;
-  return `<div class="tbl-wrap ${cfg.cls || ''}" data-tbl="${cfg.id}">${tools}<div class="tbl-body">${tableBody(cfg)}</div></div>`;
+  return `<div class="tbl-wrap ${cfg.cls || ''}${cfg.card ? ' has-card' : ''}" data-tbl="${cfg.id}">${tools}<div class="tbl-body">${tableBody(cfg)}</div></div>`;
 }
 function tblRows(cfg) {
   const st = S.tbl[cfg.id];
@@ -153,17 +153,22 @@ function fmtCell(c, v) {
   if (c.f === 'pct') return (Math.round(v * 10) / 10).toString().replace('.', ',') + '%';
   return esc(v);
 }
+/* Thẻ gọn trên điện thoại: hình · tên + dòng phụ · số tiền + trạng thái · nút */
+function mCard({ img = '', title, sub = '', meta = '', amt = '', tag = '', act = '' }) {
+  return `<div class="mc">${img}<div class="mc-m"><b class="mc-t">${title}</b>${sub ? `<div class="mc-s">${sub}</div>` : ''}${meta ? `<div class="mc-s">${meta}</div>` : ''}</div><div class="mc-r">${amt ? `<b>${amt}</b>` : ''}${tag}</div></div>${act ? `<div class="mc-a">${act}</div>` : ''}`;
+}
+const cellEmpty = h => ['', '–', '—', '0', '0 ₫'].includes(String(h ?? '').replace(/<[^>]+>/g, '').trim());
 function tableBody(cfg) {
   const st = S.tbl[cfg.id], rows = tblRows(cfg), ps = cfg.pageSize || 15;
   const pages = Math.max(1, Math.ceil(rows.length / ps));
   if (st.p >= pages) st.p = pages - 1;
   const slice = cfg.noPage ? rows : rows.slice(st.p * ps, st.p * ps + ps);
   const head = cfg.cols.map(c => `<th class="${c.a || ''} ${c.cls || ''}" ${c.k && c.sort !== false ? `data-sort="${c.k}"` : ''}>${esc(t(c.l))}${st.sk === c.k ? (st.sd > 0 ? ' ↑' : ' ↓') : (c.k && c.sort !== false ? ' <i class="si">⇅</i>' : '')}</th>`).join('') + (cfg.menu ? '<th></th>' : '');
-  const body = slice.length ? slice.map(r => `<tr ${cfg.onRow ? `data-row="${esc(r.id)}" class="click ${cfg.rowCls ? cfg.rowCls(r) : ''}"` : `class="${cfg.rowCls ? cfg.rowCls(r) : ''}"`}>${cfg.cols.map((c, ci) => `<td class="${c.a || ''} ${c.cls || ''}${ci === 0 ? ' c0' : ''}" data-l="${esc(t(c.l))}"><span class="cv">${c.r ? c.r(r) : fmtCell(c, cellVal(c, r))}</span></td>`).join('')}${cfg.menu ? `<td class="r cm"><button class="icon-btn" data-act="${cfg.menu}" data-id="${esc(r.id)}" title="Thao tác">⋮</button></td>` : ''}</tr>`).join('')
+  const body = slice.length ? slice.map(r => `<tr ${cfg.onRow ? `data-row="${esc(r.id)}" class="click ${cfg.rowCls ? cfg.rowCls(r) : ''}"` : `class="${cfg.rowCls ? cfg.rowCls(r) : ''}"`}>${cfg.cols.map((c, ci) => { const h = c.r ? c.r(r) : fmtCell(c, cellVal(c, r)); return `<td class="${c.a || ''} ${c.cls || ''}${ci === 0 ? ' c0' : cellEmpty(h) ? ' ce' : ''}" data-l="${esc(t(c.l))}"><span class="cv">${h}</span></td>`; }).join('')}${cfg.card ? `<td class="mcard">${mCard(cfg.card(r))}</td>` : ''}${cfg.menu ? `<td class="r cm"><button class="icon-btn" data-act="${cfg.menu}" data-id="${esc(r.id)}" title="Thao tác">⋮</button></td>` : ''}</tr>`).join('')
     : `<tr><td colspan="${cfg.cols.length + (cfg.menu ? 1 : 0)}" class="empty">${cfg.empty || 'Chưa có dữ liệu'}</td></tr>`;
   const hasSum = cfg.cols.some(c => c.sum);
-  const foot = hasSum && rows.length ? `<tfoot><tr>${cfg.cols.map((c, i) => `<td class="${c.a || ''} ${c.cls || ''}">${i === 0 ? `<b>${t('Tổng')} (${rows.length})</b>` : c.sum ? `<b>${c.sum === true ? fmtCell(c, sum(rows, r => cellVal(c, r))) : c.sum(rows)}</b>` : ''}</td>`).join('')}${cfg.menu ? '<td></td>' : ''}</tr></tfoot>` : '';
-  const pager = cfg.noPage || rows.length <= ps ? (rows.length ? `<div class="pager"><span class="muted">Hiển thị ${rows.length} dòng</span></div>` : '') : `<div class="pager"><span class="muted">Hiển thị ${st.p * ps + 1}–${Math.min(rows.length, (st.p + 1) * ps)} / ${rows.length}</span><span class="sp"></span>${pagerBtns(st.p, pages)}</div>`;
+  const foot = hasSum && rows.length ? `<tfoot><tr>${cfg.cols.map((c, i) => `<td class="${c.a || ''} ${c.cls || ''}" data-l="${i ? esc(t(c.l)) : ''}">${i === 0 ? `<b>${t('Tổng')} (${rows.length})</b>` : c.sum ? `<b>${c.sum === true ? fmtCell(c, sum(rows, r => cellVal(c, r))) : c.sum(rows)}</b>` : ''}</td>`).join('')}${cfg.menu ? '<td></td>' : ''}</tr></tfoot>` : '';
+  const pager = cfg.noPage || rows.length <= ps ? (rows.length ? `<div class="pager one"><span class="muted">Hiển thị ${rows.length} dòng</span></div>` : '') : `<div class="pager"><span class="muted">Hiển thị ${st.p * ps + 1}–${Math.min(rows.length, (st.p + 1) * ps)} / ${rows.length}</span><span class="sp"></span>${pagerBtns(st.p, pages)}</div>`;
   return `<div class="tbl-scroll"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot}</table></div>${pager}`;
 }
 function pagerBtns(p, n) {
@@ -197,7 +202,7 @@ document.addEventListener('click', e => {
   if (pg) { st.p = +pg.dataset.pg; refreshTable(cfg.id); return; }
   if (e.target.closest('[data-exp]')) { exportTable(cfg); return; }
   const tr = e.target.closest('tr[data-row]');
-  if (tr && cfg.onRow && !e.target.closest('button,a,input,select')) cfg.onRow(tr.dataset.row);
+  if (tr && cfg.onRow && !e.target.closest('button,a,input,select,label')) cfg.onRow(tr.dataset.row);
 });
 document.addEventListener('input', debounce(e => {
   if (!e.target.matches('[data-tq]')) return;

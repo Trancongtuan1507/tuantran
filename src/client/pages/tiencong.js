@@ -57,6 +57,7 @@ function payDetail(id, a, b) {
 function staffPage() {
   const ed = canEdit('tiencong') || canEdit('caidat');
   return table({
+    card: n => ({ img: avatar(n.ten, n.mau), title: esc(n.ten), sub: esc(roleName(n.vaiTro)) + (n.chuyenMon ? ' · ' + esc(n.chuyenMon) : ''), tag: badge(n.trangThai || 'Đang làm') }),
     id: 'nv', rows: staffList(true), noPage: true, exportName: 'NhanVien', onRow: ed ? id => editStaff(G('NhanVien', id)) : null,
     tools: ed ? '<button class="btn pri sm" data-act="nvNew">＋ Thêm thợ / nhân viên</button>' : '',
     cols: [
@@ -102,15 +103,14 @@ PAGES.thuchi = {
     const [a, b] = getPeriod('tcBk');
     const fl = S.ui.tcL || '';
     const rows = R('ThuChi').filter(x => x.ngay >= a && x.ngay <= b && (!fl || x.loai === fl));
-    const inv = R('HoaDon').filter(h => ACTIVE_HD(h) && h.ngay >= a && h.ngay <= b);
-    const thuBH = sum(inv, h => sum((h.thanhToan || []).filter(p => p.pt !== 'Trừ cọc' && p.pt !== 'Cọc lịch hẹn'), 'soTien'));
+    const cf = cashFlow(a, b), held = R('DonThue').filter(d => d.trangThai === 'Đang thuê');
     const all = R('ThuChi').filter(x => x.ngay >= a && x.ngay <= b);
-    const thu = sum(all.filter(x => x.loai === 'Thu'), 'soTien'), chi = sum(all.filter(x => x.loai === 'Chi'), 'soTien');
     const cats = Object.entries(groupBy(all.filter(x => x.loai === 'Chi'), x => x.danhMuc)).map(([k, v]) => ({ k, v: sum(v, 'soTien') })).sort((x, y) => y.v - x.v);
-    return `<div class="kpis">${kpi('Tiền thu bán hàng', money(thuBH), 'Từ hoá đơn trong kỳ', 'k1', 'hoadon')}${kpi('Thu khác', money(thu), '', 'k3', 'thuchi')}${kpi('Tổng chi', money(chi), '', 'k4', 'thuchi')}${kpi('Dòng tiền ròng', money(thuBH + thu - chi), '', 'k2', 'baocao')}</div>
+    return `<div class="kpis">${kpi('Tiền vào', money(cf.vao), 'Khách trả + phiếu thu', 'k1', 'hoadon')}${kpi('Tiền ra', money(cf.ra), 'Phiếu chi', 'k4', 'thuchi')}${kpi('Còn lại', signed(cf.con), '', 'k2', 'baocao')}${kpi('Cọc đang giữ', money(sum(held, 'cocDaNhan')), 'Tính riêng, phải hoàn', 'k3', 'donthue')}</div>
       <div class="two"><div>${table({
         id: 'tcb', rows, sort: 'ngay', exportName: 'ThuChi', onRow: canEdit('thuchi') ? id => editCash(G('ThuChi', id)) : null,
         tools: `${periodPicker('tcBk')}<select class="inp sm" onchange="S.ui.tcL=this.value;render()">${optHTML([['', 'Thu & chi'], 'Thu', 'Chi'], fl)}</select>${canEdit('thuchi') ? '<button class="btn sm" data-act="cashIn">＋ Thu</button><button class="btn pri sm" data-act="cashOut">－ Chi</button>' : ''}`,
+        card: x => ({ title: esc(x.danhMuc), sub: esc(x.ghiChu) + (x.nhanVienId ? ' · ' + esc(staffName(x.nhanVienId)) : ''), meta: dmy(x.ngay) + ' · ' + esc(x.phuongThuc), amt: `<span class="${x.loai === 'Chi' ? 'warn-t' : 'ok-t'}">${x.loai === 'Chi' ? '−' : '+'}${money(x.soTien)}</span>` }),
         cols: [{ k: 'ngay', l: 'Ngày', f: 'date' }, { k: 'loai', l: 'Loại', r: x => badge(x.loai) }, { k: 'danhMuc', l: 'Danh mục' },
           { k: 'ghiChu', l: 'Diễn giải', r: x => esc(x.ghiChu) + (x.nhanVienId ? ` <span class="muted">· ${esc(staffName(x.nhanVienId))}</span>` : '') }, { k: 'phuongThuc', l: 'Hình thức' },
           { k: 'soTien', l: 'Số tiền', a: 'r', v: x => x.loai === 'Chi' ? -x.soTien : x.soTien, r: x => `<b class="${x.loai === 'Chi' ? 'warn-t' : 'ok-t'}">${x.loai === 'Chi' ? '−' : '+'}${money(x.soTien)}</b>`, sum: rr => money(sum(rr, x => x.loai === 'Chi' ? -x.soTien : x.soTien)) },

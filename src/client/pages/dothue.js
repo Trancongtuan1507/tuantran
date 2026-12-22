@@ -43,8 +43,9 @@ function itemList() {
   return table({
     id: 'do', rows: filteredItems(), sort: 'ma', sortDir: 1, pageSize: 20, exportName: 'DoChoThue', onRow: id => viewItem(id),
     tools: itemFilters() + (canEdit('dothue') ? `<button class="btn pri sm" data-act="doNew">＋ ${t('Thêm đồ')}</button>` : ''),
+    card: i => ({ img: itemThumbAdd(i, 'md'), title: esc(i.ten), sub: [i.ma, i.size && 'size ' + i.size, i.mau].filter(Boolean).map(esc).join(' · '), amt: money(i.giaThue), tag: badge(itemStatus(i)) }),
     cols: [
-      { k: 'ma', l: 'Mã', r: i => `<span class="row gap-s">${itemThumb(i, 'sm')}<b>${esc(i.ma)}</b></span>` },
+      { k: 'ma', l: 'Mã', r: i => `<span class="row gap-s">${itemThumbAdd(i, 'sm')}<b>${esc(i.ma)}</b></span>` },
       { k: 'ten', l: 'Tên đồ' },
       { k: 'loai', l: 'Loại' },
       { k: 'size', l: 'Size', a: 'c' },
@@ -100,9 +101,10 @@ function viewItem(id) {
   const it = G('DoThue', id), st = itemStats()[id] || { luot: 0, doanhThu: 0, ngay: 0 };
   const hist = (bookings()[id] || []).slice().sort((a, b) => b.tu.localeCompare(a.tu));
   const kv = (a, b) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`;
+  const pk = 'item_' + id;
   const m = modal({
     title: `${esc(it.ma)} · ${esc(it.ten)}`, size: 'md',
-    body: `<div class="item-hero">${itemThumb(it, 'lg')}<div class="grow">${badge(itemStatus(it))}<div class="grid g2 mt-s">${kv('Loại', esc(it.loai))}${kv('Size / màu', esc(it.size) + ' · ' + esc(it.mau))}${kv('Giá thuê', money(it.giaThue) + ' / ' + (it.soNgayGoi || 1) + ' ngày')}${kv('Thêm ngày', money(it.phiNgayThem))}${kv('Tiền cọc', money(it.tienCoc))}${kv('Giá vốn', money(it.giaVon))}${kv('Ngày nhập', dmy(it.ngayNhap))}${kv('Phí trễ / ngày', money(lateFeePerDay(it)))}</div></div></div>
+    body: `<div id="vGal"></div>${canEdit('dothue') || itemPhotos(it).length ? photoStrip(pk, itemPhotos(it), { edit: canEdit('dothue') }) : ''}<div class="item-hero mt-s"><div class="grow">${badge(itemStatus(it))}<div class="grid g2 mt-s">${kv('Loại', esc(it.loai))}${kv('Size / màu', esc(it.size) + ' · ' + esc(it.mau))}${kv('Giá thuê', money(it.giaThue) + ' / ' + (it.soNgayGoi || 1) + ' ngày')}${kv('Thêm ngày', money(it.phiNgayThem))}${kv('Tiền cọc', money(it.tienCoc))}${kv('Giá vốn', money(it.giaVon))}${kv('Ngày nhập', dmy(it.ngayNhap))}${kv('Phí trễ / ngày', money(lateFeePerDay(it)))}</div></div></div>
       <div class="kpis mini">${kpi('Lượt thuê', num(st.luot))}${kpi('Doanh thu', short(st.doanhThu))}${kpi('Hoàn vốn', it.giaVon ? Math.round(st.doanhThu / it.giaVon * 100) + '%' : '–')}${kpi('Ngày được thuê', num(st.ngay))}</div>
       ${it.ghiChu ? `<div class="note-box">${esc(it.ghiChu)}</div>` : ''}
       <div class="sec-t">Lịch sử thuê</div>
@@ -111,10 +113,13 @@ function viewItem(id) {
       <div class="sec-t">Giặt ủi & sửa</div>${R('GiatUi').filter(g => g.doId === id).slice(-5).reverse().map(g => `<div class="kv"><span>${esc(g.loai)} · ${esc(g.noiLam)}<br><small class="muted">${dmy(g.ngayGui)} → ${dmy(g.ngayXong || g.ngayHen)} ${esc(g.ghiChu)}</small></span><span>${badge(g.trangThai)} ${g.chiPhi ? money(g.chiPhi) : ''}</span></div>`).join('') || '<div class="empty">Chưa có</div>'}`,
     foot: `${canEdit('dothue') ? '<button class="btn" data-x="wash">🧺 Gửi giặt / sửa</button>' : ''}<span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button>${canEdit('donthue') && !['Mất', 'Hỏng', 'Ngừng cho thuê'].includes(it.trangThai) ? '<button class="btn" data-x="rent">👗 Cho thuê</button>' : ''}${canEdit('dothue') ? `<button class="btn pri" data-x="edit">✎ ${t('Sửa')}</button>` : ''}`
   });
+  const gal = () => { const l = PH[pk] || []; $('#vGal', m).innerHTML = l.length ? `<div class="gal">${l.map((p, i) => `<span data-act="phView" data-key="${pk}" data-i="${i}">${imgTag(p.u)}</span>`).join('')}</div>` : canEdit('dothue') ? '<p class="muted mt-0">Chưa có ảnh. Chụp mặt trước, mặt sau và chi tiết để khách dễ chọn.</p>' : ''; };
+  PH[pk] = itemPhotos(it); gal();
+  PH_ON[pk] = () => { gal(); saveItemPhotos(id, PH[pk]); };
   m.addEventListener('click', e => {
     const x = e.target.closest('[data-x]'); if (!x) return;
     m.close();
-    if (x.dataset.x === 'edit') editItem(it);
+    if (x.dataset.x === 'edit') editItem(G('DoThue', id));
     if (x.dataset.x === 'wash') sendWash([id]);
     if (x.dataset.x === 'rent') openInvoice({ rental: true, doId: id });
   });
@@ -125,6 +130,7 @@ function editItem(it = {}) {
   editModal({
     title: isNew ? '＋ Thêm đồ cho thuê' : '✎ Sửa ' + esc(it.ma), size: 'lg', value: it,
     fields: [
+      { type: 'html', full: true, html: `<div class="fld"><span>Ảnh món đồ (ảnh đầu là ảnh chính)</span>${photoStrip('itemAnh', itemPhotos(it))}</div>` },
       { k: 'ma', l: 'Mã đồ', req: true, def: nextMa(), help: 'In/dán mã lên móc treo để tìm nhanh' }, { k: 'ten', l: 'Tên đồ', req: true, af: true, ph: 'VD: Váy cưới đuôi cá ren Pháp' },
       { k: 'loai', l: 'Loại', type: 'select', opts: csv(S.set.loaiDo), req: true }, { k: 'size', l: 'Size', list: ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free size'] },
       { k: 'mau', l: 'Màu', list: ['Trắng', 'Kem', 'Đỏ', 'Hồng', 'Hồng pastel', 'Xanh navy', 'Đen', 'Vàng', 'Tím', 'Bạc'] }, { k: 'trangThai', l: 'Trạng thái', type: 'select', opts: DO_TT, def: 'Sẵn sàng' },
@@ -132,14 +138,11 @@ function editItem(it = {}) {
       { k: 'giaThue', l: 'Giá thuê / lượt', type: 'money', req: true }, { k: 'soNgayGoi', l: 'Số ngày trong 1 lượt', type: 'number', def: 1 },
       { k: 'phiNgayThem', l: 'Phí mỗi ngày thêm / trễ', type: 'money', help: `Để 0 = tự tính ${S.set.phanTramTre}% giá thuê mỗi ngày trễ` }, { k: 'tienCoc', l: 'Tiền cọc thế chân', type: 'money' },
       { k: 'giaVon', l: 'Giá vốn (giá mua / may)', type: 'money', help: 'Dùng tính hoàn vốn và bồi thường khi mất' }, { k: 'ngayNhap', l: 'Ngày nhập', type: 'date', def: today() },
-      { type: 'html', full: true, html: `<div class="fld"><span>Ảnh món đồ (chụp hoặc chọn từ máy – ảnh cuối cùng làm ảnh đại diện)</span>${photoStrip('itemAnh', it.anh ? [{ u: it.anh }] : [])}</div>` },
-      { k: 'anh', l: 'Hoặc dán link ảnh (Google Drive / web)', full: true, ph: 'https://...' }, { k: 'ghiChu', l: 'Ghi chú', type: 'textarea', full: true, rows: 2 }
+      { k: 'ghiChu', l: 'Ghi chú', type: 'textarea', full: true, rows: 2 }
     ],
     onSave: async v => {
       if (R('DoThue').some(x => x.id !== v.id && x.ma.toLowerCase() === v.ma.toLowerCase())) throw new Error('Mã đồ đã tồn tại');
-      const ph = PH.itemAnh || [];
-      if ((v.anh || '') === (it.anh || '')) v.anh = ph.length ? ph[ph.length - 1].u : '';
-      if (v.anh && /drive\.google\.com\/file\/d\/([^/]+)/.test(v.anh)) v.anh = 'https://lh3.googleusercontent.com/d/' + v.anh.match(/\/d\/([^/]+)/)[1];
+      Object.assign(v, itemPhotoRow(PH.itemAnh || []));
       await saveRow('DoThue', Object.assign({ id: uid() }, v));
     },
     onDelete: !isNew && canEdit('dothue') ? async () => { if ((bookings()[it.id] || []).length) throw new Error('Đồ đã có lịch sử thuê – hãy chuyển sang "Ngừng cho thuê" thay vì xoá'); await removeRow('DoThue', it.id); } : null

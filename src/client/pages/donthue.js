@@ -20,11 +20,14 @@ PAGES.donthue = {
       ${kpi('Quá hạn chưa trả', num(cnt('Quá hạn')), cnt('Quá hạn') ? '<span class="down">Cần liên hệ khách</span>' : 'Không có', 'k4', 'lichhen')}
       ${kpi('Cọc đang giữ', money(sum(held, 'cocDaNhan')), held.filter(d => d.giayToCoc && d.giayToCoc !== 'Không giữ giấy tờ').length + ' bộ giấy tờ', 'k3', 'thuchi')}
     </div>
-    ${tabs('dtT', [['run', 'Đang xử lý', all.filter(d => ['Đã đặt', 'Đang thuê'].includes(d.trangThai)).length], ['giao', 'Chờ giao', cnt('Đã đặt')], ['dang', 'Đang thuê', cnt('Đang thuê')], ['qua', 'Quá hạn', cnt('Quá hạn')], ['tra', 'Đã trả'], ['huy', 'Huỷ'], ['all', 'Tất cả']], 'run')}
+    ${tabs('dtT', [['run', 'Đang xử lý', all.filter(d => ['Đã đặt', 'Đang thuê'].includes(d.trangThai)).length], ['giao', 'Chờ giao', cnt('Đã đặt')], ['dang', 'Đang thuê', cnt('Đang thuê')], ['qua', 'Quá hạn', cnt('Quá hạn')], ['tra', 'Đã trả'], ['all', 'Tất cả']], 'run')}
     ${table({
       id: 'dt' + tab, rows, pageSize: 15, exportName: 'DonThue', onRow: id => viewRental(id),
       tools: canEdit('donthue') ? `<button class="btn pri sm" data-act="newRental">＋ ${t('Tạo đơn thuê')}</button>` : '',
       rowCls: d => rentalOf(d) === 'Quá hạn' ? 'late' : d.trangThai === 'Huỷ' ? 'cancel' : '',
+      card: d => { const ls = itemsOfDon(d), st = rentalOf(d), no = (G('HoaDon', d.hoaDonId) || {}).conNo, it = ls[0] && G('DoThue', ls[0].refId);
+        return { img: itemThumb(it, 'md'), title: esc(custName(d.khachId) || d.tenKhach || 'Khách lẻ'), sub: esc(ls.map(l => l.ten).join(', ')), meta: `${dm(d.ngayLay)} → <b>${dm(d.ngayTra)}</b> ${esc(d.gioTra)}${st === 'Quá hạn' ? ` · <span class="down">trễ ${diffDays(d.ngayTra, td)} ngày</span>` : ''}${no ? ` · <span class="warn-t">nợ ${short(no)}</span>` : ''}`, tag: badge(st),
+          act: !canEdit('donthue') ? '' : d.trangThai === 'Đã đặt' ? `<button class="btn sm pri" data-act="giaoDo" data-id="${d.id}">${t('Giao đồ')}</button>` : d.trangThai === 'Đang thuê' ? `<button class="btn sm pri" data-act="nhanDo" data-id="${d.id}">${t('Nhận trả đồ')}</button>` : '' }; },
       cols: [
         { k: 'ma', l: 'Mã đơn', r: d => `<b>${esc(d.ma)}</b>` },
         { k: 'tenKhach', l: 'Khách', v: d => custName(d.khachId) || d.tenKhach, r: d => `<b>${esc(custName(d.khachId) || d.tenKhach)}</b><br><small class="muted">${esc(d.sdt || '')}</small>` },
@@ -65,14 +68,12 @@ function viewRental(id) {
       <div class="sec-t row">📷 Ảnh tình trạng đồ – trước & sau<span class="sp"></span>${canEdit('donthue') && d.trangThai !== 'Huỷ' ? `<button class="btn sm" data-x="photos">Chụp / thêm ảnh</button>` : ''}</div>
       ${beforeAfter(d)}
       <div class="sec-t">Tiền</div>
-      <div class="kv"><span>Tiền thuê (HĐ)</span><b>${money(h.doanhThu)}</b></div>
-      <div class="kv"><span>Khách đã trả</span><b>${money(h.daThu)}</b></div>
+      <div class="kv em"><span>Tổng tiền</span><b>${money((h.doanhThu || 0) + (h.tip || 0))}</b></div>
       ${h.conNo ? `<div class="kv warn"><span>Khách còn nợ</span><b>${money(h.conNo)}</b></div>` : ''}
-      <div class="kv"><span>Cọc thế chân</span><b>${money(d.tienCoc)}${d.giayToCoc ? ' + ' + esc(d.giayToCoc) : ''}</b></div>
-      ${d.trangThai !== 'Đã đặt' ? `<div class="kv"><span>Cọc đã nhận</span><b>${money(d.cocDaNhan)}</b></div>` : ''}
+      <div class="kv"><span>${d.trangThai === 'Đã đặt' ? 'Tiền cọc sẽ thu' : 'Tiền cọc đã nhận'}</span><b>${money(d.trangThai === 'Đã đặt' ? d.tienCoc : d.cocDaNhan)}</b></div>
       ${d.trangThai === 'Đã trả' ? `${d.phiTre ? `<div class="kv"><span>Phí trễ hạn</span><b>${money(d.phiTre)}</b></div>` : ''}${d.phiHuHong ? `<div class="kv"><span>Phí hư hỏng / mất</span><b>${money(d.phiHuHong)}</b></div>` : ''}<div class="kv"><span>Trừ vào cọc</span><b>${money(d.truCoc)}</b></div><div class="kv em"><span>Đã hoàn cọc</span><b>${money(d.cocHoan)}</b></div>` : ''}
       ${d.ghiChu ? `<div class="note-box">${esc(d.ghiChu)}</div>` : ''}`,
-    foot: `<button class="btn" data-x="print">🖨 In phiếu thuê</button>${canEdit('donthue') && ['Đã đặt', 'Đang thuê'].includes(d.trangThai) ? '<button class="btn" data-x="edit">✎ Sửa / gia hạn</button>' : ''}${canEdit('donthue') && d.trangThai === 'Đã đặt' && lv('hoadon_huy') >= 2 ? '<button class="btn ghost-danger" data-x="cancel">Huỷ đơn</button>' : ''}
+    foot: `<button class="btn" data-x="print">🖨 In bill</button>${canEdit('donthue') && ['Đã đặt', 'Đang thuê'].includes(d.trangThai) ? '<button class="btn" data-x="edit">✎ Sửa / gia hạn</button>' : ''}${canEdit('donthue') && d.trangThai === 'Đã đặt' && lv('hoadon_huy') >= 2 ? '<button class="btn ghost-danger" data-x="cancel">Huỷ đơn</button>' : ''}
       ${['Đã đặt', 'Đang thuê'].includes(d.trangThai) && (d.sdt || custPhone(d.khachId)) ? '<button class="btn" data-x="msg">💬 Nhắn khách</button>' : ''}
       <span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button>
       ${canEdit('donthue') && d.trangThai === 'Đã đặt' ? `<button class="btn pri" data-x="give">${t('Giao đồ')}</button>` : ''}${canEdit('donthue') && d.trangThai === 'Đang thuê' ? `<button class="btn pri" data-x="back">${t('Nhận trả đồ')}</button>` : ''}`
@@ -81,7 +82,7 @@ function viewRental(id) {
     const x = e.target.closest('[data-x]'); if (!x) return;
     e.preventDefault();
     const a = x.dataset.x;
-    if (a === 'print') printContract(id);
+    if (a === 'print') printInvoice(d.hoaDonId);
     if (a === 'photos') { m.close(); editPhotos(id); }
     if (a === 'msg') { const al = buildAlerts(S.db, today(), nowMinutes()).find(x => x.donId === id); remindCustomer(al || alertForDon(d)); }
     if (a === 'inv') { m.close(); viewInvoice(d.hoaDonId); }
@@ -95,7 +96,7 @@ function viewRental(id) {
     }
   });
 }
-const itemThumb = (it, size = '') => it && it.anh ? `<img class="thumb ${size}" src="${esc(it.anh)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'thumb ph ${size}',textContent:'👗'}))">` : `<span class="thumb ph ${size}">${it && it.loai === 'Vest nam' ? '🤵' : it && it.loai === 'Phụ kiện' ? '💎' : '👗'}</span>`;
+const itemThumb = (it, size = '') => it && it.anh ? `<img class="thumb ${size}" src="${esc(it.anh)}" alt="" loading="lazy">` : `<span class="thumb ph ${size}">${it && it.loai === 'Vest nam' ? '🤵' : it && it.loai === 'Phụ kiện' ? '💎' : '👗'}</span>`;
 
 /* ---------- Giao đồ: nhận cọc ---------- */
 function handOver(id) {
@@ -183,6 +184,7 @@ function receiveReturn(id) {
   $('#rOk', m).onclick = async () => {
     const c = calc();
     try {
+      await phIdle();
       const ops = [];
       const ptOut = $('#rPt', m).value;
       // 1. phụ phí vào hoá đơn + trừ cọc
@@ -217,20 +219,3 @@ function receiveReturn(id) {
   };
 }
 
-/* ---------- In phiếu thuê đồ (A5, có điều khoản & chữ ký) ---------- */
-function printContract(id) {
-  const d = G('DonThue', id), h = G('HoaDon', d.hoaDonId) || {}, s = S.set, k = G('KhachHang', d.khachId) || {};
-  const lines = itemsOfDon(d);
-  printHTML(`<h1>${esc(s.tenTiem)}</h1><div class="c muted">${esc(s.diaChi)} · ĐT ${esc(s.sdt)}</div>
-    <h2>PHIẾU THUÊ ĐỒ ${esc(d.ma)}</h2>
-    <table><tr><td>Khách thuê: <b>${esc(custName(d.khachId) || d.tenKhach)}</b></td><td>SĐT: ${esc(d.sdt || k.sdt || '')}</td></tr>
-    <tr><td>Ngày lấy: <b>${dmy(d.ngayLay)} ${esc(d.gioLay)}</b></td><td>Ngày trả: <b>${dmy(d.ngayTra)} ${esc(d.gioTra)}</b></td></tr>
-    ${k.vongNguc ? `<tr><td colspan="2" class="muted">Số đo: ${k.chieuCao ? 'cao ' + k.chieuCao + 'cm · ' : ''}ngực ${k.vongNguc} · eo ${k.vongEo} · mông ${k.vongMong}${k.size ? ' · size ' + esc(k.size) : ''}</td></tr>` : ''}</table>
-    <table class="bd" style="margin-top:6px"><tr><th>Mã</th><th>Tên đồ</th><th>Size/Màu</th><th class="r">Giá thuê</th><th class="r">Phí trễ/ngày</th></tr>
-    ${lines.map(l => { const it = G('DoThue', l.refId) || {}; return `<tr><td>${esc(it.ma || '')}</td><td>${esc(l.ten)}</td><td>${esc(it.size || '')} / ${esc(it.mau || '')}</td><td class="r">${num(l.thanhTien)}</td><td class="r">${num(lateFeePerDay(it))}</td></tr>`; }).join('')}
-    <tr><td colspan="3" class="b">Tổng tiền thuê</td><td class="r b" colspan="2">${num(h.doanhThu)}</td></tr>
-    <tr><td colspan="3">Đã thanh toán</td><td class="r" colspan="2">${num(h.daThu)}</td></tr>
-    <tr><td colspan="3">Tiền cọc thế chân</td><td class="r b" colspan="2">${num(d.cocDaNhan || d.tienCoc)}${d.giayToCoc ? ' + ' + esc(d.giayToCoc) : ''}</td></tr></table>
-    <p class="b" style="margin:8px 0 2px">Điều khoản thuê</p><pre class="muted">${esc(s.dieuKhoan)}</pre>
-    <div class="sign"><div><b>Khách thuê</b><br><i class="muted">(ký, ghi rõ họ tên)</i></div><div><b>Nhân viên giao đồ</b><br><i class="muted">(ký, ghi rõ họ tên)</i></div></div>`, { width: 'A5' });
-}

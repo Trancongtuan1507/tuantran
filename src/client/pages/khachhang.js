@@ -22,6 +22,7 @@ function custTable() {
     id: 'kh', rows, sort: 'ma', pageSize: 20, exportName: 'KhachHang', onRow: id => viewCust(id),
     tools: `<select class="inp sm" onchange="S.ui.khH=this.value;render()">${optHTML([['', 'Mọi hạng']].concat(hs.map(h => h.ten)), hf)}</select>${canEdit('khachhang') ? `<button class="btn pri sm" data-act="khNew">＋ ${t('Thêm khách')}</button>` : ''}`,
     text: k => k.ten + ' ' + k.sdt + ' ' + k.ma,
+    card: k => { const s = cstat(k.id); return { img: avatar(k.ten, null), title: esc(k.ten), sub: esc(k.sdt), meta: s.no ? `<span class="warn-t">Còn nợ ${money(s.no)}</span>` : k.ngaySuKien && k.ngaySuKien >= today() ? `💍 ${esc(k.loaiSuKien || 'Sự kiện')} ${dmy(k.ngaySuKien)}` : '', amt: s.tongChi ? money(s.tongChi) : '', tag: tierBadge(k.id) }; },
     cols: [
       { k: 'ma', l: 'Mã', r: k => `<span class="muted">${esc(k.ma)}</span>` },
       { k: 'ten', l: 'Khách hàng', r: k => `<span class="row gap-s">${avatar(k.ten, null, 'sm')}<span><b>${esc(k.ten)}</b><br><small class="muted">${esc(k.sdt)}</small></span></span>` },

@@ -20,9 +20,10 @@ PAGES.hoadon = {
       ${kpi('Còn nợ', money(sum(act, 'conNo')), act.filter(h => h.conNo > 0).length + ' hoá đơn', 'k4', 'thuchi')}
     </div>
     ${table({
-      id: 'hd', rows, sort: null, pageSize: 15, exportName: 'HoaDon', onRow: id => viewInvoice(id), menu: 'hdMenu',
+      id: 'hd', rows, sort: null, pageSize: 15, exportName: 'HoaDon', onRow: id => viewInvoice(id),
       tools: `${periodPicker('hdP')}<select class="inp sm" id="hdS">${optHTML([['', 'Mọi trạng thái'], 'Đã thu đủ', 'Còn nợ', 'Huỷ'], st)}</select>${canEdit('hoadon') ? `<button class="btn pri sm" data-act="newInv">＋ ${t('Tạo hoá đơn')}</button>` : ''}`,
       rowCls: h => h.trangThai === 'Huỷ' ? 'cancel' : '',
+      card: h => { const n = custName(h.khachId) || h.tenKhach || 'Khách lẻ'; return { img: avatar(n, null), title: esc(n), sub: esc(linesOf(h.id).map(l => l.ten).join(', ')), meta: `${dm(h.ngay)} ${esc(h.gio)} · ${esc(h.ma)}`, amt: money(h.doanhThu), tag: h.conNo ? `<span class="badge o">Nợ ${short(h.conNo)}</span>` : badge(h.trangThai) }; },
       cols: [
         { k: 'ma', l: 'Số HĐ', r: h => `<b>${esc(h.ma)}</b>` },
         { k: 'ngay', l: 'Ngày giờ', v: h => h.ngay + ' ' + h.gio, r: h => `${dmy(h.ngay)} <span class="muted">${esc(h.gio)}</span>`, x: h => dmy(h.ngay) + ' ' + h.gio },
@@ -49,22 +50,21 @@ function viewInvoice(id) {
   const kn = custName(h.khachId) || h.tenKhach || 'Khách lẻ';
   const canFix = canEdit('hoadon') && h.trangThai !== 'Huỷ' && (h.ngay >= today() || lv('hoadon_sua') >= 2);
   const row = (l, v, cls = '') => `<div class="kv ${cls}"><span>${l}</span><b>${v}</b></div>`;
+  const tong = (h.doanhThu || 0) + (h.tip || 0);
   const m = modal({
     title: `🧾 Hoá đơn ${esc(h.ma)}`, size: 'md',
-    body: `<div class="inv-head"><div class="row gap">${avatar(kn, null, 'lg')}<div><b>${esc(kn)}</b><div class="muted">${dmy(h.ngay)} ${esc(h.gio)} · ${esc(h.ma)}${h.khachId ? ' · ' + tierBadge(h.khachId) : ''}</div></div></div><div class="r"><div class="big pri-t">${money(h.doanhThu)}</div>${badge(h.trangThai)}</div></div>
+    body: `<div class="inv-head"><div class="row gap">${avatar(kn, null, 'lg')}<div><b>${esc(kn)}</b><div class="muted">${dmy(h.ngay)} ${esc(h.gio)} · ${esc(h.ma)}${h.khachId ? ' · ' + tierBadge(h.khachId) : ''}</div></div></div><div class="r"><div class="big pri-t">${money(tong)}</div>${badge(h.trangThai)}</div></div>
       ${h.trangThai === 'Huỷ' ? `<div class="alert">Đã huỷ: ${esc(h.lyDoHuy)}</div>` : ''}
       <div class="sec-t">Dịch vụ & sản phẩm</div>
       ${lines.map(l => `<div class="kv"><span>${esc(l.ten)} ${l.sl > 1 ? '× ' + l.sl : ''}<br><small class="muted">${LOAI_LINE[l.loai] || ''}${l.thoId ? ' · ' + esc(staffName(l.thoId)) + (l.tienCong ? ' · công ' + money(l.tienCong) : '') : ''}${l.giam ? ' · giảm ' + money(l.giam) : ''}</small></span><b>${money(l.thanhTien)}</b></div>`).join('')}
       ${don ? `<div class="note-box">👗 Đơn thuê <a href="#" data-act="openRental" data-id="${don.id}"><b>${esc(don.ma)}</b></a>: lấy ${dmy(don.ngayLay)} → trả ${dmy(don.ngayTra)} · ${badge(rentalOf(don))} · cọc ${money(don.tienCoc)}</div>` : ''}
       <div class="sec-t">Thanh toán</div>
-      ${row('Tạm tính', money(h.tamTinh))}
       ${h.giamHang ? row('Giảm giá hạng', '−' + money(h.giamHang)) : ''}${h.giamVoucher ? row('Voucher ' + esc(h.voucherMa), '−' + money(h.giamVoucher)) : ''}
       ${h.giamDiem ? row(`Dùng ${num(h.diemDung)} điểm`, '−' + money(h.giamDiem)) : ''}${h.giamKhac ? row('Giảm khác', '−' + money(h.giamKhac)) : ''}
-      ${row('Doanh thu', money(h.doanhThu), 'em')}
       ${h.tip ? row('Tip', money(h.tip) + ' · ' + esc(staffName(h.tipThoId))) : ''}
-      ${(h.thanhToan || []).map(p => row(esc(p.pt), money(p.soTien))).join('')}
-      ${row('Đã thu', money(h.daThu))}${row('Còn nợ', h.conNo ? money(h.conNo) : '–', h.conNo ? 'warn' : '')}
-      ${h.diemCong ? row('Điểm cộng', num(h.diemCong)) : ''}${row('Người lập', esc(h.nguoiLap || ''))}
+      ${row('Tổng tiền', money(tong), 'em')}
+      ${(h.thanhToan || []).filter(p => p.soTien).map(p => row(esc(p.pt), money(p.soTien))).join('')}
+      ${h.conNo ? row('Còn nợ', money(h.conNo), 'warn') : ''}
       ${h.ghiChu ? `<div class="note-box">${esc(h.ghiChu)}</div>` : ''}`,
     foot: `${lv('hoadon_huy') >= 2 && h.trangThai !== 'Huỷ' ? '<button class="btn ghost-danger" data-x="cancel">Huỷ HĐ</button>' : ''}<button class="btn" data-x="print">🖨 ${t('In')}</button>
       ${h.conNo > 0 && canEdit('hoadon') ? '<button class="btn" data-x="pay">💵 Thu nợ</button>' : ''}<span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button>${canFix ? `<button class="btn pri" data-x="edit">✎ ${t('Sửa')}</button>` : ''}`
@@ -102,18 +102,24 @@ function collectDebt(id) {
     }
   });
 }
+/* Một bill duy nhất cho mọi đơn. Có thuê đồ thì in kèm ngày lấy/trả, cọc, điều khoản và chỗ ký. */
 function printInvoice(id) {
-  const h = G('HoaDon', id), lines = linesOf(id), s = S.set, don = R('DonThue').find(d => d.hoaDonId === id);
-  const kn = custName(h.khachId) || h.tenKhach || 'Khách lẻ';
-  const tr = (a, b, cls = '') => `<tr class="${cls}"><td>${a}</td><td class="r">${b}</td></tr>`;
-  printHTML(`<h1>${esc(s.tenTiem)}</h1><div class="c muted">${esc(s.diaChi)}<br>ĐT: ${esc(s.sdt)}</div><div class="line"></div>
+  const h = G('HoaDon', id); if (!h) return;
+  const lines = linesOf(id), s = S.set, don = R('DonThue').find(d => d.hoaDonId === id), k = G('KhachHang', h.khachId) || {};
+  const kn = k.ten || h.tenKhach || 'Khách lẻ', sdt = h.sdt || k.sdt;
+  const tr = (a, b) => `<tr><td>${a}</td><td class="r">${b}</td></tr>`;
+  const giam = [['Giảm hạng thành viên', h.giamHang], ['Voucher ' + esc(h.voucherMa || ''), h.giamVoucher], ['Dùng điểm', h.giamDiem], ['Giảm giá', h.giamKhac]].filter(x => x[1]);
+  const giayTo = don && don.giayToCoc && don.giayToCoc !== 'Không giữ giấy tờ' ? don.giayToCoc + (don.soGiayTo ? ' (số cuối ' + String(don.soGiayTo).slice(-4) + ')' : '') : '';
+  const lineSub = l => { const it = l.loai === 'thue' && G('DoThue', l.refId); return [it && [it.ma, it.size && 'size ' + it.size, it.mau].filter(Boolean).join(' · '), l.sl > 1 && `${l.sl} × ${num(l.donGia)}`, l.giam && 'giảm ' + num(l.giam)].filter(Boolean).map(x => `<br><span class="muted">${esc(x)}</span>`).join(''); };
+  printHTML(`<h1>${esc(s.tenTiem)}</h1><div class="c muted">${[s.diaChi, s.sdt && 'ĐT: ' + s.sdt].filter(Boolean).map(esc).join('<br>')}</div><div class="line"></div>
     <h2>HOÁ ĐƠN ${esc(h.ma)}</h2><div class="c muted">${dmy(h.ngay)} ${esc(h.gio)}</div>
-    <div>Khách: <b>${esc(kn)}</b>${h.sdt || (G('KhachHang', h.khachId) || {}).sdt ? ' – ' + esc(h.sdt || G('KhachHang', h.khachId).sdt) : ''}</div><div class="line"></div>
-    <table><tr><th>Nội dung</th><th class="r">T.Tiền</th></tr>${lines.map(l => `<tr><td>${esc(l.ten)}${l.sl > 1 ? ` <br>${l.sl} × ${num(l.donGia)}` : ''}${l.giam ? `<br><i>giảm ${num(l.giam)}</i>` : ''}</td><td class="r">${num(l.thanhTien)}</td></tr>`).join('')}</table>
-    <div class="line"></div><table>${tr('Tạm tính', num(h.tamTinh))}${h.giamHang ? tr('Giảm hạng TV', '-' + num(h.giamHang)) : ''}${h.giamVoucher ? tr('Voucher ' + esc(h.voucherMa), '-' + num(h.giamVoucher)) : ''}${h.giamDiem ? tr('Dùng điểm', '-' + num(h.giamDiem)) : ''}${h.giamKhac ? tr('Giảm khác', '-' + num(h.giamKhac)) : ''}
-    ${tr('<b>TỔNG CỘNG</b>', `<span class="big">${num(h.doanhThu)}</span>`)}${h.tip ? tr('Tip', num(h.tip)) : ''}${(h.thanhToan || []).map(p => tr(esc(p.pt), num(p.soTien))).join('')}${h.conNo ? tr('<b>Còn nợ</b>', '<b>' + num(h.conNo) + '</b>') : ''}</table>
-    ${don ? `<div class="line"></div><div><b>Thuê đồ ${esc(don.ma)}</b><br>Lấy: ${dmy(don.ngayLay)} ${esc(don.gioLay)} – Trả: ${dmy(don.ngayTra)} ${esc(don.gioTra)}<br>Tiền cọc: ${num(don.tienCoc)}${don.giayToCoc ? ' + ' + esc(don.giayToCoc) : ''}</div>` : ''}
-    ${h.diemCong ? `<div class="c muted">Điểm tích luỹ: +${h.diemCong}</div>` : ''}<div class="line"></div><div class="c">${esc(s.loiCamOn)}</div>`);
+    <div>Khách: <b>${esc(kn)}</b>${sdt ? ' – ' + esc(sdt) : ''}</div>
+    ${don ? `<div>Lấy đồ: <b>${dmy(don.ngayLay)} ${esc(don.gioLay)}</b><br>Trả đồ: <b>${dmy(don.ngayTra)} ${esc(don.gioTra)}</b></div>` : ''}<div class="line"></div>
+    <table>${lines.map(l => tr(esc(l.ten) + lineSub(l), num(l.thanhTien))).join('')}${giam.map(x => tr(x[0], '−' + num(x[1]))).join('')}${h.tip ? tr('Tip', num(h.tip)) : ''}</table>
+    <div class="line"></div><table>${tr('<b>TỔNG TIỀN</b>', `<span class="big">${num((h.doanhThu || 0) + (h.tip || 0))}</span>`)}${(h.thanhToan || []).filter(p => p.soTien).map(p => tr(esc(p.pt), num(p.soTien))).join('')}${h.conNo ? tr('<b>Còn nợ</b>', `<b>${num(h.conNo)}</b>`) : ''}</table>
+    ${don ? `<div class="line"></div><table>${tr('Tiền cọc (hoàn khi trả đồ)', `<b>${num(don.trangThai === 'Đã đặt' ? don.tienCoc : don.cocDaNhan)}</b>`)}${giayTo ? tr('Giữ giấy tờ', esc(giayTo)) : ''}</table>
+      ${s.dieuKhoan ? `<pre class="muted">${esc(s.dieuKhoan)}</pre>` : ''}<div class="sign"><div><b>Khách thuê</b></div><div><b>Nhân viên</b></div></div>` : ''}
+    <div class="line"></div><div class="c">${esc(s.loiCamOn)}</div>`);
 }
 
 /* ---------- Soạn hoá đơn ---------- */
@@ -167,12 +173,11 @@ function openInvoice(opts = {}) {
     title: src ? `✎ Sửa hoá đơn ${esc(src.ma)}` : (opts.rental ? '👗 Tạo đơn thuê đồ' : '🧾 Tạo hoá đơn'), size: 'xl', cls: 'inv-modal',
     body: `<div class="inv"><div class="inv-l">
         <div class="grid g3"><div class="full" id="ivCust"></div>
-          <label class="fld"><span>Ngày</span><input type="date" class="inp" id="ivNgay" value="${E.h.ngay}"></label>
-          <label class="fld"><span>Giờ</span><input type="time" class="inp" id="ivGio" value="${E.h.gio}"></label></div>
+</div>
         <label class="fld"><span>Thêm dịch vụ / sản phẩm / đồ cho thuê / gói</span><div class="row gap-s"><span class="grow ac-host"><input class="inp" id="ivAdd" placeholder="Gõ tên, mã đồ, size... Enter để thêm"></span><button class="btn" id="ivFee">＋ Phụ phí</button></div></label>
         <div id="ivRent"></div><div id="ivLines"></div>
       </div><div class="inv-r" id="ivTot"></div></div>`,
-    foot: `<span class="muted" id="ivMsg"></span><span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button><button class="btn" id="ivSavePrint">Lưu & In</button><button class="btn pri" id="ivSave">💾 Lưu hoá đơn</button>`
+    foot: `<span class="muted" id="ivMsg"></span><span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button><button class="btn" id="ivSavePrint">Lưu & In</button><button class="btn pri" id="ivSave">${opts.rental || (src && R('DonThue').some(d => d.hoaDonId === src.id)) ? 'Lưu đơn' : 'Lưu hoá đơn'}</button>`
   });
 
   /* --- khách hàng --- */
@@ -184,7 +189,7 @@ function openInvoice(opts = {}) {
       $('#ivCustX', m).onclick = () => { E.h.khachId = ''; E.h.diemDung = 0; drawCust(); recalc(); };
     } else {
       box.innerHTML = `<label class="fld"><span>Khách hàng</span><div class="row gap-s"><span class="grow ac-host"><input class="inp" id="ivKh" placeholder="Tìm tên / số điện thoại khách..."></span><button class="btn" id="ivKhNew" title="Thêm khách mới">＋ Khách mới</button></div></label>
-        <div class="grid g2 mt-s"><label class="fld"><span>Hoặc khách lẻ – tên</span><input class="inp" id="ivTen" value="${esc(E.h.tenKhach)}"></label><label class="fld"><span>SĐT khách lẻ</span><input class="inp" id="ivSdt" value="${esc(E.h.sdt)}"></label></div>`;
+        <details class="more" ${E.h.tenKhach || E.h.sdt ? 'open' : ''}><summary>Khách lẻ, không lưu hồ sơ</summary><div class="grid g2"><label class="fld"><span>Tên</span><input class="inp" id="ivTen" value="${esc(E.h.tenKhach)}"></label><label class="fld"><span>Số điện thoại</span><input class="inp" id="ivSdt" inputmode="tel" value="${esc(E.h.sdt)}"></label></div></details>`;
       attachAC($('#ivKh', m), q => searchCust(q), it => { setCust(E, it.id); drawCust(); drawLines(); recalc(); });
       $('#ivKhNew', m).onclick = () => quickCustomer($('#ivKh', m).value, k2 => { setCust(E, k2.id); drawCust(); recalc(); });
       $('#ivTen', m).oninput = e => E.h.tenKhach = e.target.value;
@@ -208,7 +213,7 @@ function openInvoice(opts = {}) {
       const dd = E.don || newDon(E.h);
       R('DoThue').filter(d => !['Mất', 'Ngừng cho thuê'].includes(d.trangThai) && hit(d.ma + ' ' + d.ten + ' ' + d.loai + ' size ' + d.size + ' ' + d.mau)).slice(0, 20).forEach(d => {
         const av = itemAvailability(d, dd.ngayLay, dd.ngayTra, E.don && E.don.id);
-        out.push({ id: d.id, kind: 'thue', html: `<b>👗 ${esc(d.ma)} · ${esc(d.ten)}</b> <small>${esc(d.loai)} · size ${esc(d.size)} · ${esc(d.mau)} · ${money(d.giaThue)}</small> ${av.ok ? (av.warn ? `<span class="badge o">${esc(av.warn)}</span>` : '<span class="badge g">Trống lịch</span>') : `<span class="badge r">${esc(av.why)}</span>`}` });
+        out.push({ id: d.id, kind: 'thue', html: `${itemThumb(d, 'sm')} <b>${esc(d.ma)} · ${esc(d.ten)}</b> <small>${esc(d.loai)} · size ${esc(d.size)} · ${esc(d.mau)} · ${money(d.giaThue)}</small> ${av.ok ? (av.warn ? `<span class="badge o">${esc(av.warn)}</span>` : '<span class="badge g">Trống lịch</span>') : `<span class="badge r">${esc(av.why)}</span>`}` });
       });
       R('SanPham').filter(p => p.loai === 'Bán lẻ' && p.trangThai !== 'Ngừng' && hit(p.ma + ' ' + p.ten)).forEach(p => out.push({ id: p.id, kind: 'sanpham', html: `<b>${esc(p.ten)}</b> <small>Sản phẩm · ${money(p.giaBan)} · tồn ${num((stockOf()[p.id] || {}).ton)}</small>` }));
     }
@@ -224,8 +229,8 @@ function openInvoice(opts = {}) {
     drawLines(); recalc();
   });
   $('#ivFee', m).onclick = () => { E.lines.push(mkLine(E, 'phi', '', 'Phụ phí', 0)); drawLines(); recalc(); const ins = $$('[data-lf="ten"]', m); if (ins.length) ins[ins.length - 1].select(); };
-  $('#ivNgay', m).onchange = e => { E.h.ngay = e.target.value; E.lines.forEach(l => l.ngay = E.h.ngay); };
-  $('#ivGio', m).onchange = e => E.h.gio = e.target.value;
+  const bindDate = () => { $('#ivNgay', m).onchange = e => { E.h.ngay = e.target.value; E.lines.forEach(l => l.ngay = E.h.ngay); };
+  $('#ivGio', m).onchange = e => E.h.gio = e.target.value; };
 
   /* --- phần thuê đồ --- */
   function drawRent() {
@@ -233,7 +238,7 @@ function openInvoice(opts = {}) {
     if (!E.don || !E.lines.some(l => l.loai === 'thue')) { box.innerHTML = ''; return; }
     const d = E.don, lock = isRentLocked(), gave = d.trangThai !== 'Đã đặt';
     if (!d.soGiayTo && E.h.khachId) d.soGiayTo = (G('KhachHang', E.h.khachId) || {}).cccd || '';
-    box.innerHTML = `<div class="rent-box"><div class="rent-h">👗 Thuê đồ ${d.ma !== 'AUTO' ? `<b>${esc(d.ma)}</b>` : ''} ${badge(rentalOf(d))}<span class="sp"></span><small class="muted">Đệm giặt ${S.set.demGiat} ngày giữa 2 lượt thuê</small></div>
+    box.innerHTML = `<div class="rent-box"><div class="rent-h">👗 Thuê đồ ${d.ma !== 'AUTO' ? `<b>${esc(d.ma)}</b>` : ''} ${badge(rentalOf(d))}<span class="sp"></span><small class="muted">${rentDays(d)} ngày</small></div>
       <div class="grid g4">
         <label class="fld"><span>Ngày lấy</span><input type="date" class="inp" data-rf="ngayLay" value="${d.ngayLay}" ${gave || lock ? 'disabled' : ''}></label>
         <label class="fld"><span>Giờ lấy</span><input type="time" class="inp" data-rf="gioLay" value="${d.gioLay}" ${lock ? 'disabled' : ''}></label>
@@ -241,10 +246,9 @@ function openInvoice(opts = {}) {
         <label class="fld"><span>Giờ trả</span><input type="time" class="inp" data-rf="gioTra" value="${d.gioTra}" ${lock ? 'disabled' : ''}></label>
         <label class="fld"><span>Tiền cọc thế chân</span><input class="inp money" data-rf="tienCoc" value="${num(d.tienCoc)}" ${gave || lock ? 'disabled' : ''}></label>
         <label class="fld"><span>Giấy tờ giữ lại</span><input class="inp" data-rf="giayToCoc" value="${esc(d.giayToCoc)}" list="dlGT" ${lock ? 'disabled' : ''}><datalist id="dlGT"><option value="CCCD"><option value="Bằng lái xe"><option value="Không giữ giấy tờ"></datalist></label>
-        <label class="fld"><span>Số CCCD / giấy tờ</span><input class="inp" data-rf="soGiayTo" inputmode="numeric" placeholder="VD: 079301001234" value="${esc(d.soGiayTo || '')}" ${lock ? 'disabled' : ''}></label>
-        <div class="fld half"><span>Số ngày thuê</span><b class="pad">${rentDays(d)} ngày</b></div>
-        <div class="fld full"><span>📷 Ảnh CCCD mặt trước & sau <small class="muted">(lưu riêng tư, chỉ người trong tiệm xem được)</small></span>${cccdStrip(d, { edit: !lock })}</div>
-      </div><small class="muted">Tiền cọc thu khi giao đồ, hoàn lại khi khách trả đồ (trừ phí trễ hạn / hư hỏng nếu có). Không tính vào doanh thu.</small></div>`;
+        <label class="fld full"><span>Số CCCD / giấy tờ</span><input class="inp" data-rf="soGiayTo" inputmode="numeric" placeholder="VD: 079301001234" value="${esc(d.soGiayTo || '')}" ${lock ? 'disabled' : ''}></label>
+        <div class="fld full"><span>Ảnh CCCD mặt trước & sau</span>${cccdStrip(d, { edit: !lock })}</div>
+      </div></div>`;
     $$('[data-rf]', box).forEach(inp => inp.onchange = () => {
       const k = inp.dataset.rf;
       d[k] = k === 'tienCoc' ? parseMoney(inp.value) : inp.value;
@@ -265,14 +269,16 @@ function openInvoice(opts = {}) {
       const av = it && E.don && !isRentLocked() ? itemAvailability(it, E.don.ngayLay, E.don.ngayTra, E.don.id) : null;
       const locked = l.loai === 'thue' && isRentLocked();
       return `<div class="line-it ${l.loai}" data-li="${i}">
-        <div class="li-top">${l.loai === 'phi' ? `<input class="inp sm grow" data-lf="ten" value="${esc(l.ten)}">` : `<div class="grow"><b>${esc(l.ten)}</b> <small class="muted">${LOAI_LINE[l.loai]}${it ? ` · ${esc(it.ma)} · size ${esc(it.size)} · ${esc(it.mau)}` : ''}</small>${av ? (av.ok ? (av.warn ? ` <span class="badge o">${esc(av.warn)}</span>` : '') : ` <span class="badge r">⚠ ${esc(av.why)}</span>`) : ''}</div>`}
+        <div class="li-top">${l.loai === 'phi' ? `<input class="inp sm grow" data-lf="ten" value="${esc(l.ten)}">` : `${it ? itemThumb(it, 'sm') : ''}<div class="grow"><b>${esc(l.ten)}</b> <small class="muted">${LOAI_LINE[l.loai]}${it ? ` · ${esc(it.ma)} · size ${esc(it.size)} · ${esc(it.mau)}` : ''}</small>${av ? (av.ok ? (av.warn ? ` <span class="badge o">${esc(av.warn)}</span>` : '') : ` <span class="badge r">⚠ ${esc(av.why)}</span>`) : ''}</div>`}
           <b class="lt" data-lt="${i}">${money(l.thanhTien)}</b>${locked ? '' : `<button class="icon-btn" data-ldel="${i}" title="Bỏ">✕</button>`}</div>
         <div class="li-f">
-          <label>SL<input class="inp sm" type="number" min="1" data-lf="sl" value="${l.sl}" ${l.loai === 'thue' || locked ? 'disabled' : ''}></label>
+          ${l.loai === 'thue' ? '' : `<label>SL<input class="inp sm" type="number" min="1" data-lf="sl" value="${l.sl}" ${locked ? 'disabled' : ''}></label>`}
           <label>Đơn giá<input class="inp sm money" data-lf="donGia" value="${num(l.donGia)}" ${l.loai === 'dunggoi' || locked ? 'disabled' : ''}></label>
           <label>Giảm<input class="inp sm money" data-lf="giam" value="${num(l.giam)}" ${locked ? 'disabled' : ''}></label>
-          <label>${l.loai === 'thue' || l.loai === 'sanpham' ? 'Người tư vấn' : 'Thợ'}<select class="inp sm" data-lf="thoId"><option value="">—</option>${optHTML(staff.map(n => [n.id, n.ten]), l.thoId)}</select></label>
-          <label>% công<input class="inp sm" type="number" data-lf="phanTramCong" value="${l.phanTramCong || 0}"></label>
+          ${(() => { const tv = l.loai === 'thue' || l.loai === 'sanpham';
+            const tho = `<label class="w">${tv ? 'Người tư vấn' : 'Thợ'}<select class="inp sm" data-lf="thoId"><option value="">—</option>${optHTML(staff.map(n => [n.id, n.ten]), l.thoId)}</select></label>`;
+            const pc = `<label>% công<input class="inp sm" type="number" data-lf="phanTramCong" value="${l.phanTramCong || 0}"></label>`;
+            return (tv ? '' : tho) + `<details class="more w"><summary>${tv ? 'Người tư vấn, hoa hồng' : 'Tiền công thợ'}</summary><div class="li-x">${tv ? tho : ''}${pc}</div></details>`; })()}
         </div></div>`;
     }).join('');
     $$('[data-lf]', box).forEach(inp => {
@@ -298,20 +304,23 @@ function openInvoice(opts = {}) {
   /* --- tổng tiền & thanh toán --- */
   const methods = () => [...new Set(csv(S.set.phuongThuc).concat(['Cọc lịch hẹn', 'Trừ cọc']))];
   $('#ivTot', m).innerHTML = `
-    <div class="kv"><span>Tạm tính</span><b id="tTam"></b></div>
-    <div class="kv"><label class="chk"><input type="checkbox" id="tApHang" ${E.h.apHang ? 'checked' : ''}> Giảm giá hạng <small id="tHangL" class="muted"></small></label><b id="tHang"></b></div>
-    <div class="kv"><span>Mã voucher</span><input class="inp sm w-120 up" id="tVc" value="${esc(E.h.voucherMa)}" placeholder="KHÔNG CÓ"></div><small id="tVcMsg" class="vmsg"></small>
-    <div class="kv"><span>Dùng điểm <small class="muted" id="tDiemMax"></small></span><input class="inp sm w-120" type="number" min="0" id="tDiem" value="${E.h.diemDung || 0}"></div>
+    <div class="kv em big-l"><span>Tổng tiền</span><b id="tCan" class="pri-t"></b></div>
+    <div id="tGiam" class="tgiam"></div>
+    <div id="tPays"></div>
+    <div class="kv" id="tNoR"><span>Còn nợ</span><b id="tNo"></b></div>
+    <button class="btn sm ghost" id="tAddPay">＋ Chia nhiều cách trả</button>
+    <details class="more" ${E.h.voucherMa || E.h.diemDung || E.h.giamKhac || E.h.tip ? 'open' : ''}><summary>Giảm giá, điểm, tip</summary>
+    <div class="kv"><label class="chk"><input type="checkbox" id="tApHang" ${E.h.apHang ? 'checked' : ''}> Giảm theo hạng <small id="tHangL" class="muted"></small></label></div>
     <div class="kv"><span>Giảm khác</span><input class="inp sm w-120 money" id="tGK" value="${num(E.h.giamKhac)}"></div>
-    <div class="kv em"><span>Doanh thu</span><b id="tDT" class="pri-t"></b></div>
+    <div class="kv"><span>Mã voucher</span><input class="inp sm w-120 up" id="tVc" value="${esc(E.h.voucherMa)}"></div><small id="tVcMsg" class="vmsg"></small>
+    <div class="kv"><span>Dùng điểm <small class="muted" id="tDiemMax"></small></span><input class="inp sm w-120" type="number" min="0" id="tDiem" value="${E.h.diemDung || 0}"></div>
     <div class="kv"><span>Tip cho thợ</span><input class="inp sm w-120 money" id="tTip" value="${num(E.h.tip)}"></div>
-    <div class="kv"><span></span><select class="inp sm" id="tTipTho"><option value="">— chọn thợ nhận tip —</option>${optHTML(staffList().map(n => [n.id, n.ten]), E.h.tipThoId)}</select></div>
-    <div class="kv em big-l"><span>Khách cần trả</span><b id="tCan" class="pri-t"></b></div>
-    <div class="sec-t">Khách thanh toán</div><div id="tPays"></div>
-    <button class="btn sm ghost" id="tAddPay">＋ Thêm phương thức</button>
-    <div class="kv"><span>Đã thu</span><b id="tDaThu"></b></div>
-    <div class="kv"><span>Còn nợ</span><b id="tNo"></b></div>
-    <label class="fld mt-s"><span>Ghi chú</span><textarea class="inp" rows="2" id="tNote">${esc(E.h.ghiChu)}</textarea></label>`;
+    <div class="kv" id="tTipR"><span>Thợ nhận tip</span><select class="inp sm" id="tTipTho"><option value="">— chọn thợ —</option>${optHTML(staffList().map(n => [n.id, n.ten]), E.h.tipThoId)}</select></div></details>
+    <details class="more" ${E.h.ghiChu ? 'open' : ''}><summary>Ghi chú, ngày giờ hoá đơn</summary>
+    <label class="fld"><span>Ghi chú</span><textarea class="inp" rows="2" id="tNote">${esc(E.h.ghiChu)}</textarea></label>
+    <div class="grid g2 mt-s"><label class="fld"><span>Ngày hoá đơn</span><input type="date" class="inp" id="ivNgay" value="${E.h.ngay}"></label>
+      <label class="fld"><span>Giờ</span><input type="time" class="inp" id="ivGio" value="${E.h.gio}"></label></div></details>`;
+  bindDate();
   function drawPays() {
     $('#tPays', m).innerHTML = (E.h.thanhToan || []).map((p, i) => `<div class="pay-row"><select class="inp sm" data-pm="${i}">${optHTML(methods(), p.pt)}</select><input class="inp sm money" data-pv="${i}" value="${num(p.soTien)}"><button class="icon-btn" data-pd="${i}">×</button></div>`).join('');
     $$('[data-pm]', m).forEach(s => s.onchange = () => { E.h.thanhToan[+s.dataset.pm].pt = s.value; });
@@ -337,25 +346,25 @@ function openInvoice(opts = {}) {
     }
     calcInvoice(h, E.lines);
     const tier = h.khachId ? tierOf(cstat(h.khachId).tongChi - (h._oldDoanhThu || 0)) : null;
-    $('#tTam', m).textContent = money(h.tamTinh);
-    $('#tHang', m).textContent = h.giamHang ? '−' + money(h.giamHang) : '0';
+    const gg = [[tier ? 'hạng ' + tier.ten : 'hạng', h.giamHang], ['voucher', h.giamVoucher], ['điểm', h.giamDiem], ['khác', h.giamKhac]].filter(x => x[1]);
+    $('#tGiam', m).textContent = gg.length ? 'Đã giảm ' + gg.map(x => money(x[1]) + ' (' + x[0] + ')').join(', ') : '';
     $('#tHangL', m).textContent = tier ? `(${tier.giam}% hạng ${tier.ten})` : '(chưa chọn khách)';
     $('#tVcMsg', m).textContent = h.voucherMa ? (h._voucherErr || ('✓ Giảm ' + money(h.giamVoucher))) : '';
     $('#tVcMsg', m).className = 'vmsg ' + (h._voucherErr ? 'err' : 'ok');
     $('#tDiemMax', m).textContent = h.khachId ? `(còn ${num(availPoints())} · 1 điểm = ${num(S.set.giaTriDiem)}₫)` : '';
-    $('#tDT', m).textContent = money(h.doanhThu);
     $('#tCan', m).textContent = money(h.doanhThu + (h.tip || 0));
-    $('#tDaThu', m).textContent = money(h.daThu);
+    $('#tNoR', m).hidden = !h.conNo; $('#tTipR', m).hidden = !h.tip;
     $('#tNo', m).innerHTML = h.conNo ? `<span class="warn-t">${money(h.conNo)}</span>` : '–';
     E.lines.forEach((l, i) => { const el = $(`[data-lt="${i}"]`, m); if (el) el.textContent = money(l.thanhTien); });
     $('#ivMsg', m).textContent = h.diemCong ? `Khách được cộng ${num(h.diemCong)} điểm` : '';
   }
 
   drawCust(); drawRent(); drawLines(); drawPays(); recalc();
-  setTimeout(() => (E.h.khachId || src ? $('#ivAdd', m) : ($('#ivKh', m) || $('#ivAdd', m))).focus(), 50);
+  if (innerWidth > 820) setTimeout(() => (E.h.khachId || src ? $('#ivAdd', m) : ($('#ivKh', m) || $('#ivAdd', m))).focus(), 50);
 
   const doSave = async (andPrint) => {
     try {
+      await phIdle();
       const id = await saveInvoice(E);
       if (!id) return;
       m.close(); toast('Đã lưu hoá đơn'); render();

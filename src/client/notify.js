@@ -78,8 +78,8 @@ function bootAlerts() {
   updateBell(); startPush(false);
   if (sessionStorage.getItem('mk_alerted')) return;
   sessionStorage.setItem('mk_alerted', '1');
-  const r = myAlerts().filter(a => a.lv === 'r').length, o = myAlerts().filter(a => a.lv === 'o').length;
-  if (r || o) setTimeout(() => toast(`🔔 ${r ? r + ' việc cần xử lý ngay' : ''}${r && o ? ' · ' : ''}${o ? o + ' việc hôm nay' : ''} – bấm chuông để xem`, r ? 'warn' : ''), 600);
+  const r = myAlerts().filter(a => a.lv === 'r').length;
+  if (r) setTimeout(() => toast(`🔔 ${r} việc trễ hạn, bấm chuông để xem`, 'warn'), 600);
 }
 
 /* Trang cài đặt nhắc qua email / Telegram */

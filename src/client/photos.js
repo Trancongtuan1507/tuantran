@@ -3,6 +3,7 @@
  * Bộ đệm PH[key] giữ ảnh đang chụp trong một hộp thoại.
  */
 const PH = {};
+const CAM = '<svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>';
 const photosOf = (don, g, doId) => (don.anh || []).filter(p => (!g || p.g === g) && (!doId || p.doId === doId));
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const imgTag = (u, extra = '') => /^drive:/.test(u || '') ? `<img data-drive="${esc(u.slice(6))}" src="${DRV[u.slice(6)] || BLANK}" alt=""${extra}>` : `<img src="${esc(u)}" alt=""${extra}>`;
@@ -25,8 +26,12 @@ function photoStrip(key, list, { edit = true, empty = '' } = {}) {
 function phInner(key, edit, empty) {
   const l = PH[key] || [];
   return l.map((p, i) => thumbHTML(p, i, key, edit)).join('') +
-    (edit ? `<label class="ph-add" title="Chụp / chọn ảnh"><svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><span>Chụp ảnh</span><input type="file" accept="image/*" multiple data-phin="${esc(key)}" class="ph-in"></label>` : (l.length ? '' : `<span class="ph-empty">${empty || 'Chưa có ảnh'}</span>`));
+    (edit ? `<label class="ph-add" title="Chụp / chọn ảnh">${CAM}<span>${/^item/.test(key) ? 'Thêm ảnh' : 'Chụp ảnh'}</span><input type="file" accept="image/*" multiple data-phin="${esc(key)}" class="ph-in"></label>` : (l.length ? '' : `<span class="ph-empty">${empty || 'Chưa có ảnh'}</span>`));
 }
+const PH_ON = {}; /* key → hàm chạy sau khi thêm / xoá ảnh (tự lưu) */
+let PH_BUSY = 0;
+/* Đợi ảnh tải xong rồi mới lưu, tránh mất ảnh khi bấm Lưu quá nhanh */
+async function phIdle() { if (PH_BUSY) toast('Đang tải ảnh lên, chờ chút…'); while (PH_BUSY) await new Promise(r => setTimeout(r, 200)); }
 function phRefresh(key) {
   $$(`[data-ph="${CSS.escape(key)}"]`).forEach(el => { el.innerHTML = phInner(key, !!el.dataset.edit); });
 }
@@ -53,26 +58,34 @@ document.addEventListener('change', async e => {
   const inp = e.target.closest('[data-phin]'); if (!inp) return;
   const key = inp.dataset.phin, files = [...inp.files]; inp.value = '';
   const strip = inp.closest('.ph-strip');
+  if (files.length) PH_BUSY++;
+  let okN = 0;
   for (const f of files) {
     const ph = document.createElement('span'); ph.className = 'ph-t loading'; strip.insertBefore(ph, strip.querySelector('.ph-add'));
     try {
       const data = await shrinkImage(f);
       const u = await api('uploadPhoto', S.token, data, key.replace(/[^\w-]/g, '_') + '_' + Date.now() + '.jpg', /^cccd_/.test(key));
       if (/^drive:/.test(u)) DRV[u.slice(6)] = data;
-      (PH[key] = PH[key] || []).push({ u, t: nowISO(), by: S.user.ten });
+      (PH[key] = PH[key] || []).push({ u, t: nowISO(), by: S.user.ten }); okN++;
     } catch (err) { fail(err); }
     phRefresh(key);
   }
+  if (files.length) PH_BUSY--;
+  if (okN && PH_ON[key]) PH_ON[key]();
 });
-ACT.phDel = el => { const l = PH[el.dataset.key]; if (l) { l.splice(+el.dataset.i, 1); phRefresh(el.dataset.key); } };
-ACT.phView = (el, e) => { if (e.target.closest('.ph-x')) return; lightbox(PH[el.dataset.key] || [], +el.dataset.i); };
-function lightbox(list, i = 0) {
+ACT.phDel = async el => {
+  const key = el.dataset.key, p = (PH[key] || [])[+el.dataset.i]; if (!p) return;
+  if (PH_ON[key] && !await confirmBox('Xoá ảnh này?', { danger: true, ok: 'Xoá ảnh' })) return;
+  PH[key] = PH[key].filter(x => x !== p); phRefresh(key); if (PH_ON[key]) PH_ON[key]();
+};
+ACT.phView = (el, e) => { if (e.target.closest('.ph-x')) return; lightbox(PH[el.dataset.key] || [], +el.dataset.i, el.closest('[data-edit="1"]') ? el.dataset.key : ''); };
+function lightbox(list, i = 0, key0 = '') {
   if (!list.length) return;
   const wrap = document.createElement('div'); wrap.className = 'lb';
   const show = () => {
     const p = list[i];
     wrap.innerHTML = `${imgTag(p.u)}<div class="lb-cap">${i + 1}/${list.length}${p.t ? ' · ' + dmy(p.t.slice(0, 10)) + ' ' + p.t.slice(11, 16) : ''}${p.by ? ' · ' + esc(p.by) : ''}${p.cap ? '<br>' + esc(p.cap) : ''}</div>
-      <button class="lb-x" data-lb="x" aria-label="Đóng">×</button>${list.length > 1 ? '<button class="lb-p" data-lb="p" aria-label="Ảnh trước">‹</button><button class="lb-n" data-lb="n" aria-label="Ảnh sau">›</button>' : ''}`;
+      ${i > 0 && /^item/.test(key0) ? '<button class="lb-c" data-lb="c">★ Đặt làm ảnh chính</button>' : ''}<button class="lb-x" data-lb="x" aria-label="Đóng">×</button>${list.length > 1 ? '<button class="lb-p" data-lb="p" aria-label="Ảnh trước">‹</button><button class="lb-n" data-lb="n" aria-label="Ảnh sau">›</button>' : ''}`;
   };
   const close = () => { wrap.remove(); document.removeEventListener('keydown', key); };
   const key = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') { i = (i - 1 + list.length) % list.length; show(); } if (e.key === 'ArrowRight') { i = (i + 1) % list.length; show(); } };
@@ -80,6 +93,7 @@ function lightbox(list, i = 0) {
     const b = e.target.closest('[data-lb]');
     if (!b) { if (e.target === wrap) close(); return; }
     if (b.dataset.lb === 'x') close();
+    if (b.dataset.lb === 'c') { list.unshift(list.splice(i, 1)[0]); phRefresh(key0); if (PH_ON[key0]) PH_ON[key0](); close(); toast('Đã đổi ảnh chính'); }
     if (b.dataset.lb === 'p') { i = (i - 1 + list.length) % list.length; show(); }
     if (b.dataset.lb === 'n') { i = (i + 1) % list.length; show(); }
   });
@@ -134,15 +148,41 @@ function editPhotos(id) {
     foot: `<span class="sp"></span><button class="btn" data-close>${t('Đóng')}</button><button class="btn pri" id="phSave">Lưu ảnh</button>`
   });
   $('#phSave', m).onclick = async () => {
-    try { await batch([{ op: 'save', table: 'DonThue', row: { id, anh: withCccd(collectPhotos(d, ['giao', 'tra'], lines), d) }, ctx: d.trangThai === 'Đã trả' ? 'traDo' : 'giaoDo' }]); m.close(); toast('Đã lưu ảnh'); render(); }
+    try { await phIdle(); await batch([{ op: 'save', table: 'DonThue', row: { id, anh: withCccd(collectPhotos(d, ['giao', 'tra'], lines), d) }, ctx: d.trangThai === 'Đã trả' ? 'traDo' : 'giaoDo' }]); m.close(); toast('Đã lưu ảnh'); render(); }
     catch (e) { fail(e); }
   };
 }
 ACT.editPhotos = el => editPhotos(el.dataset.id);
 
-/* Ảnh vừa tải lên Drive có thể chưa xem được ngay → thử lại 2 lần */
+/* ===== Ảnh món đồ: nhiều ảnh, ảnh đầu tiên là ảnh chính ===== */
+function itemPhotos(it) {
+  const l = Array.isArray(it.anhDs) ? it.anhDs.filter(p => p && p.u) : [];
+  return it.anh && !l.some(p => p.u === it.anh) ? [{ u: it.anh }].concat(l) : l;
+}
+const itemPhotoRow = list => ({ anhDs: list.map(p => ({ u: p.u, t: p.t || '', by: p.by || '' })), anh: (list[0] || {}).u || '' });
+async function saveItemPhotos(id, list) {
+  try { await batch([{ op: 'save', table: 'DoThue', row: Object.assign({ id }, itemPhotoRow(list)) }]); toast('Đã lưu ảnh'); render(); } catch (e) { fail(e); }
+}
+/* Ô ảnh trong danh sách: món chưa có ảnh thì bấm vào là chụp / chọn ảnh luôn */
+const itemThumbAdd = (it, size) => it.anh || !canEdit('dothue') ? itemThumb(it, size) : `<label class="thumb ${size} ph-add quick" title="Thêm ảnh">${CAM}<input type="file" accept="image/*" multiple class="ph-in" data-doin="${esc(it.id)}"></label>`;
+document.addEventListener('change', async e => {
+  const inp = e.target.closest('[data-doin]'); if (!inp) return;
+  const id = inp.dataset.doin, files = [...inp.files]; if (!files.length) return;
+  inp.closest('label').classList.add('loading'); PH_BUSY++;
+  const add = [];
+  for (const f of files) { try { add.push({ u: await api('uploadPhoto', S.token, await shrinkImage(f), 'do_' + id + '_' + Date.now() + '.jpg', false), t: nowISO(), by: S.user.ten }); } catch (err) { fail(err); } }
+  PH_BUSY--;
+  if (add.length) await saveItemPhotos(id, itemPhotos(G('DoThue', id)).concat(add)); else render();
+});
+
+/* Ảnh Drive vừa tải lên có thể chưa xem được ngay → thử lại 2 lần, rồi lấy qua máy chủ; vẫn hỏng thì hiện hình thay thế */
 document.addEventListener('error', e => {
-  const im = e.target; if (!(im instanceof HTMLImageElement) || !/googleusercontent|drive\.google/.test(im.src)) return;
-  const n = +(im.dataset.retry || 0); if (n >= 2) return;
-  im.dataset.retry = n + 1; const src = im.src; setTimeout(() => { im.src = src.replace(/([?&])r=\d+/, '') + (src.includes('?') ? '&' : '?') + 'r=' + Date.now(); }, 2000 * (n + 1));
+  const im = e.target; if (!(im instanceof HTMLImageElement)) return;
+  const giveUp = () => { if (im.classList.contains('thumb')) im.replaceWith(Object.assign(document.createElement('span'), { className: im.className + ' ph', textContent: '👗' })); };
+  if (!/googleusercontent|drive\.google/.test(im.src)) return giveUp();
+  const n = +(im.dataset.retry || 0), src = im.src; im.dataset.retry = n + 1;
+  if (n < 2) return void setTimeout(() => { im.src = src.replace(/([?&])r=\d+/, '') + (src.includes('?') ? '&' : '?') + 'r=' + Date.now(); }, 1500 * (n + 1));
+  const id = (src.match(/\/d\/([\w-]+)/) || [])[1];
+  if (n > 2 || !id) return giveUp();
+  api('photoData', S.token, id).then(d => { im.src = d; }).catch(giveUp);
 }, true);

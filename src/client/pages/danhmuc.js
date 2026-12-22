@@ -6,6 +6,7 @@ PAGES.danhmuc = {
     const tab = curTab('dmT', 'dv'), ed = canEdit('danhmuc');
     const btn = (act, l) => ed ? `<button class="btn pri sm" data-act="${act}">＋ ${l}</button>` : '';
     if (tab === 'dv') return tabsDM() + table({
+      card: d => ({ title: esc(d.ten), sub: esc(d.nhom) + ' · ' + d.thoiLuong + ' phút', amt: money(d.gia), tag: d.trangThai === 'Ngừng' ? badge('Ngừng') : '' }),
       id: 'dv', rows: R('DichVu'), sort: 'nhom', sortDir: 1, pageSize: 25, exportName: 'DichVu', onRow: ed ? id => editSvc(G('DichVu', id)) : null,
       tools: btn('dvNew', 'Thêm dịch vụ'),
       cols: [{ k: 'ten', l: 'Tên dịch vụ', r: d => `<b>${esc(d.ten)}</b>${d.moTa ? `<br><small class="muted">${esc(d.moTa)}</small>` : ''}` }, { k: 'nhom', l: 'Nhóm' }, { k: 'gia', l: 'Giá', f: 'money', a: 'r' }, { k: 'thoiLuong', l: 'Thời lượng', a: 'r', r: d => d.thoiLuong + ' phút' },
@@ -13,6 +14,7 @@ PAGES.danhmuc = {
         { k: 'luot', l: 'Lượt (30 ngày)', a: 'r', f: 'num', v: d => svcCount(d.id) }, { k: 'trangThai', l: 'Trạng thái', r: d => badge(d.trangThai || 'Đang dùng') }]
     });
     if (tab === 'sp') return tabsDM() + table({
+      card: p => ({ title: esc(p.ten), sub: esc(p.ma) + ' · ' + esc(p.loai), amt: money(p.giaBan || p.giaVon), tag: `<small class="muted">tồn ${num((stockOf()[p.id] || {}).ton)}</small>` }),
       id: 'sp', rows: R('SanPham'), sort: 'ten', sortDir: 1, pageSize: 25, exportName: 'SanPham', onRow: ed ? id => editProd(G('SanPham', id)) : null,
       tools: btn('spNew', 'Thêm sản phẩm / vật tư'),
       cols: [{ k: 'ma', l: 'Mã' }, { k: 'ten', l: 'Tên', r: p => `<b>${esc(p.ten)}</b>` }, { k: 'loai', l: 'Loại', r: p => `<span class="tag">${esc(p.loai)}</span>` }, { k: 'donVi', l: 'ĐVT' },
@@ -20,6 +22,7 @@ PAGES.danhmuc = {
         { k: 'ton', l: 'Tồn', a: 'r', f: 'num', v: p => (stockOf()[p.id] || {}).ton || 0 }, { k: 'trangThai', l: 'Trạng thái', r: p => badge(p.trangThai || 'Đang dùng') }]
     });
     if (tab === 'goi') return tabsDM() + table({
+      card: g => ({ title: esc(g.ten), sub: g.soBuoi + ' buổi', amt: money(g.gia), tag: g.trangThai === 'Ngừng' ? badge('Ngừng') : '' }),
       id: 'goiT', rows: R('Goi'), sort: 'ten', sortDir: 1, exportName: 'GoiDichVu', onRow: ed ? id => editGoi(G('Goi', id)) : null,
       tools: btn('goiNew', 'Thêm gói'),
       cols: [{ k: 'ten', l: 'Tên gói', r: g => `<b>${esc(g.ten)}</b>${g.moTa ? `<br><small class="muted">${esc(g.moTa)}</small>` : ''}` }, { k: 'dv', l: 'Dịch vụ', v: g => (G('DichVu', g.dichVuId) || {}).ten }, { k: 'soBuoi', l: 'Số buổi', a: 'r', f: 'num' },
@@ -27,6 +30,7 @@ PAGES.danhmuc = {
         { k: 'daBan', l: 'Đã bán', a: 'r', f: 'num', v: g => R('GoiKhach').filter(x => x.goiId === g.id).length }, { k: 'trangThai', l: 'Trạng thái', r: g => badge(g.trangThai || 'Đang dùng') }]
     });
     return tabsDM() + table({
+      card: v => ({ title: esc(v.ma), sub: esc(v.ten), meta: 'HSD ' + dmy(v.hanDung), amt: v.loai === '%' ? v.giaTri + '%' : money(v.giaTri), tag: v.trangThai === 'Ngừng' ? badge('Ngừng') : '' }),
       id: 'vc', rows: R('Voucher'), sort: 'hanDung', exportName: 'Voucher', onRow: ed ? id => editVoucher(G('Voucher', id)) : null,
       tools: btn('vcNew', 'Thêm voucher'),
       cols: [{ k: 'ma', l: 'Mã', r: v => `<b class="code">${esc(v.ma)}</b>` }, { k: 'ten', l: 'Mô tả' }, { k: 'giaTri', l: 'Giảm', a: 'r', r: v => v.loai === '%' ? v.giaTri + '%' + (v.giamToiDa ? ' (tối đa ' + short(v.giamToiDa) + ')' : '') : money(v.giaTri) },
@@ -91,6 +95,7 @@ PAGES.goi = {
     const tt = S.ui.goiS || '';
     const rows = R('GoiKhach').filter(g => !tt || pkgState(g).tt === tt);
     return table({
+      card: g => ({ img: avatar(custName(g.khachId), null), title: esc(custName(g.khachId)), sub: esc(g.ten), meta: 'HSD ' + dmy(g.hanDung), amt: 'còn ' + pkgState(g).con + '/' + g.tongBuoi, tag: badge(pkgState(g).tt) }),
       id: 'gk', rows, sort: 'ngayMua', exportName: 'GoiCuaKhach', onRow: canEdit('goi') ? id => editPkg(G('GoiKhach', id)) : null,
       tools: `<select class="inp sm" onchange="S.ui.goiS=this.value;render()">${optHTML([['', 'Mọi tình trạng'], 'Còn buổi', 'Sắp hết hạn', 'Hết buổi', 'Hết hạn'], tt)}</select>${canEdit('goi') ? '<button class="btn pri sm" data-act="gkNew">＋ Thêm gói cho khách</button>' : ''}`,
       cols: [
@@ -132,6 +137,7 @@ PAGES.kho = {
       ${tabs('khoT', [['ton', 'Tồn kho'], ['phieu', 'Phiếu nhập / xuất']], 'ton')}`;
     const tools = ed ? `<button class="btn sm" data-act="khoIn">⬇ Nhập kho</button><button class="btn sm" data-act="khoOut">⬆ Xuất dùng</button><button class="btn sm" data-act="khoCount">☑ Kiểm kê</button>` : '';
     if (tab === 'ton') return head + table({
+      card: p => ({ title: esc(p.ten), sub: esc(p.ma) + ' · tối thiểu ' + num(p.tonToiThieu), amt: num((st[p.id] || {}).ton) + ' ' + esc(p.donVi), tag: badge(stockState(p)) }),
       id: 'ton', rows: prods, sort: 'ten', sortDir: 1, pageSize: 25, exportName: 'TonKho', tools,
       rowCls: p => stockState(p) === 'Hết hàng' ? 'late' : '',
       cols: [{ k: 'ma', l: 'Mã' }, { k: 'ten', l: 'Sản phẩm', r: p => `<b>${esc(p.ten)}</b> <span class="tag">${esc(p.loai)}</span>` }, { k: 'donVi', l: 'ĐVT' },
@@ -141,6 +147,7 @@ PAGES.kho = {
         { k: 'tt', l: 'Tình trạng', v: p => stockState(p), r: p => badge(stockState(p)) }]
     });
     return head + table({
+      card: k => ({ title: esc((G('SanPham', k.sanPhamId) || {}).ten), sub: esc(k.ghiChu || ''), meta: dmy(k.ngay), amt: num(k.soLuong), tag: badge(k.loai) }),
       id: 'kp', rows: R('KhoPhieu'), sort: 'ngay', exportName: 'PhieuKho', tools, onRow: ed ? id => editStockMove(G('KhoPhieu', id)) : null,
       cols: [{ k: 'ngay', l: 'Ngày', f: 'date' }, { k: 'loai', l: 'Loại', r: k => badge(k.loai) },
         { k: 'sp', l: 'Sản phẩm', v: k => (G('SanPham', k.sanPhamId) || {}).ten }, { k: 'soLuong', l: 'Số lượng', a: 'r', f: 'num' }, { k: 'donGia', l: 'Đơn giá', a: 'r', f: 'money', zero: '–' },

@@ -80,6 +80,7 @@ function calList() {
   return table({
     id: 'lh', rows, sort: 'ngay', sortDir: 1, exportName: 'LichHen', onRow: id => viewAppt(id),
     tools: `${periodPicker('lhP')}<select class="inp sm" onchange="S.ui.lhS=this.value;render()">${optHTML([['', 'Mọi trạng thái']].concat(LH_TT), st)}</select>`,
+    card: x => { const n = custName(x.khachId) || x.tenKhach; return { img: `<div class="mc-d"><b>${esc(x.gio)}</b><small>${dm(x.ngay)}</small></div>`, title: esc(n), sub: esc(svcNames(x.dichVuIds) || x.loai), meta: esc(staffName(x.thoId) || 'Chưa xếp thợ') + (x.loai === 'Makeup tận nơi' ? ' · 📍 tận nơi' : ''), tag: badge(x.trangThai) }; },
     cols: [
       { k: 'ngay', l: 'Ngày', v: x => x.ngay + x.gio, r: x => `${dmy(x.ngay)} <b>${esc(x.gio)}</b>`, x: x => dmy(x.ngay) + ' ' + x.gio },
       { k: 'khach', l: 'Khách', v: x => custName(x.khachId) || x.tenKhach, r: x => `<b>${esc(custName(x.khachId) || x.tenKhach)}</b><br><small class="muted">${esc(x.sdt || (G('KhachHang', x.khachId) || {}).sdt || '')}</small>` },
