@@ -15,11 +15,12 @@
 <link rel="manifest" href="/tuantran/manifest.webmanifest">
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#fff;overflow:hidden;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#fff}
+html,body{margin:0;height:100%;background:#6b0f36;overflow:hidden;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#fff}
+html.on,html.on body{background:#fff}
 /* chỉ vùng thanh giờ / pin có màu hồng, đáy luôn trắng liền với thanh tab */
 #sb{position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:#9d174d;z-index:1}
-#app{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) - var(--off,0px));width:100%;height:calc(var(--full,100%) - env(safe-area-inset-top) + var(--off,0px));border:0;background:#fbf5f8}
-#splash{position:fixed;left:0;right:0;top:0;height:var(--full,100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 20% 10%,#f472b6 0%,#db2777 38%,#9d174d 78%,#6b0f36 100%);transition:opacity .4s;z-index:2}
+#app{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) - var(--off,0px));width:100%;height:calc(100% - env(safe-area-inset-top) + var(--off,0px));border:0;background:#fbf5f8}
+#splash{position:fixed;left:0;right:0;top:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 20% 10%,#f472b6 0%,#db2777 38%,#9d174d 78%,#6b0f36 100%);transition:opacity .4s;z-index:2}
 #splash img{width:120px;height:120px;border-radius:28px;box-shadow:0 14px 40px rgba(60,0,25,.45)}
 #splash b{font-size:20px}#splash small{opacity:.8}
 .dots{display:flex;gap:6px}.dots i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.4;animation:d 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
@@ -50,13 +51,12 @@ html,body{margin:0;height:100%;background:#fff;overflow:hidden;font:16px/1.5 -ap
 </div></div>
 <script>
 {
-  /* iPhone mở từ màn hình chính: 100% bị hụt đúng bằng thanh trạng thái → lấy chiều cao thật của màn hình để app chạm tới đáy */
-  const full = () => {
-    if (!(navigator.standalone && /iPhone|iPod/.test(navigator.userAgent))) return;
+  /* iPhone mở từ màn hình chính thường chừa một khoảng ở đáy mà trang không vẽ tới được (chỉ tô được màu nền).
+     Khoảng đó đủ chỗ cho vạch vuốt → app bên trong không cần chừa thêm; máy nào không bị hụt thì app tự chừa. */
+  const gap = () => {
     const a = Math.max(screen.width, screen.height), b = Math.min(screen.width, screen.height);
-    document.documentElement.style.setProperty('--full', (matchMedia('(orientation: landscape)').matches ? b : a) + 'px');
+    return (matchMedia('(orientation: landscape)').matches ? b : a) - document.documentElement.clientHeight;
   };
-  full(); window.addEventListener('resize', full); window.addEventListener('orientationchange', () => setTimeout(full, 300));
   const ORIGINS = ['https://script.google.com', 'https://script.googleusercontent.com'];
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
   const q = new URLSearchParams(location.search);
@@ -65,7 +65,7 @@ html,body{margin:0;height:100%;background:#fff;overflow:hidden;font:16px/1.5 -ap
   if (!id) { const saved = clean(store.get('nk_app')); if (saved) { id = saved.split('/s/')[1].split('/')[0]; history.replaceState(null, '', '?app=' + id); } }
   const setup = document.getElementById('setup'), splash = document.getElementById('splash');
   if (!id) {
-    splash.style.display = 'none'; setup.style.display = 'block';
+    document.documentElement.classList.add('on'); splash.style.display = 'none'; setup.style.display = 'block';
     document.getElementById('f').addEventListener('submit', e => {
       e.preventDefault();
       const url = clean(document.getElementById('u').value);
@@ -78,14 +78,14 @@ html,body{margin:0;height:100%;background:#fff;overflow:hidden;font:16px/1.5 -ap
     const fr = document.createElement('iframe');
     fr.id = 'app'; fr.title = 'Ngân Kiều Clothing'; fr.allow = 'clipboard-write; camera';
     fr.src = 'https://script.google.com/macros/s/' + id + '/exec';
-    fr.addEventListener('load', () => setTimeout(() => { splash.style.opacity = '0'; setTimeout(() => { splash.style.display = 'none'; }, 400); }, 1500));
+    fr.addEventListener('load', () => setTimeout(() => { document.documentElement.classList.add('on'); splash.style.opacity = '0'; setTimeout(() => { splash.style.display = 'none'; }, 400); }, 1500));
     document.body.appendChild(fr);
     // Giữ đăng nhập: app bên trong gửi / xin lại mã đăng nhập qua postMessage
     window.addEventListener('message', e => {
       if (!ORIGINS.some(o => e.origin === o || e.origin.endsWith('.googleusercontent.com'))) return;
       const d = e.data || {};
-      if (d.nk === 'ready') { splash.style.opacity = '0'; setTimeout(() => { splash.style.display = 'none'; }, 400); }
-      if (d.nk === 'hello' && e.source) e.source.postMessage({ nk: 'launcher', token: store.get('nk_token') || '', standalone: !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches) }, e.origin);
+      if (d.nk === 'ready') { document.documentElement.classList.add('on'); splash.style.opacity = '0'; setTimeout(() => { splash.style.display = 'none'; }, 400); }
+      if (d.nk === 'hello' && e.source) e.source.postMessage({ nk: 'launcher', token: store.get('nk_token') || '', standalone: !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches) && gap() < 20 }, e.origin);
       /* Thanh "Ứng dụng này do một người dùng Google Apps Script tạo": app báo chiều cao thật, phần chênh là thanh đó → đẩy khung lên che đi */
       if (d.nk === 'size' && d.h > 0) {
         const off = Math.round(fr.getBoundingClientRect().height - d.h);
