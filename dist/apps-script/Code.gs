@@ -190,8 +190,9 @@ function createCore(A) {
     return u;
   }
 
-  function log(u, action, table, refId, detail) {
+  function log(u, action, table, refId, detail, now) {
     var row = { id: A.uid(), luc: A.now(), nguoi: u ? u.ten : '', hanhDong: action, bang: table || '', refId: refId || '', chiTiet: String(detail || '').slice(0, 500) };
+    if (A.log) { A.log(row, now); return; }
     A.rows('NhatKy').push(row);
     A.append('NhatKy', row);
   }
@@ -242,7 +243,8 @@ function createCore(A) {
   }
 
   var api = {
-    login: function (username, password) {
+    /* full = trả luôn dữ liệu để khỏi phải gọi máy chủ lần hai */
+    login: function (username, password, full) {
       username = String(username || '').trim().toLowerCase();
       var u = A.rows('NhanVien').filter(function (r) { return r.tenDangNhap && r.tenDangNhap.toLowerCase() === username; })[0];
       if (!u || u.matKhauHash !== hashPw(u.id, password)) throw new Error('Sai tên đăng nhập hoặc mật khẩu.');
@@ -250,8 +252,11 @@ function createCore(A) {
       var token = A.uid() + A.uid() + A.uid();
       try { tokSweep(); } catch (e) { }
       tokPut(token, u.id);
-      A.lock(function () { log(u, 'Đăng nhập', 'NhanVien', u.id, ''); A.flush(); });
-      return { token: token, user: pub(u) };
+      var res = { token: token, user: pub(u) };
+      if (full) res.data = api.loadAll(token);
+      if (A.log) { try { log(u, 'Đăng nhập', 'NhanVien', u.id, '', true); } catch (e) { } }
+      else A.lock(function () { log(u, 'Đăng nhập', 'NhanVien', u.id, ''); A.flush(); });
+      return res;
     },
     session: function (token) { return { user: pub(sessionUser(token)) }; },
     logout: function (token) { if (token) tokDel(token); return true; },
@@ -514,7 +519,12 @@ function apiCall(fn, argsJson) {
 function SheetsAdapter_() {
   var ss = SpreadsheetApp.getActive();
   var tz = TZ_;
-  var C = {};
+  var C = {}, LOGS = [], SHEETS = null;
+  /* lấy danh sách sheet một lần cho cả lượt gọi */
+  function sheetOf(name) {
+    if (!SHEETS) { SHEETS = {}; ss.getSheets().forEach(function (s) { SHEETS[s.getName()] = s; }); }
+    return SHEETS[name] || null;
+  }
 
   function ensureCols(sh, n) {
     var have = sh.getMaxColumns();
@@ -556,9 +566,19 @@ function SheetsAdapter_() {
 
   function load(t) {
     if (C[t]) return C[t];
-    var sh = ensureSheet(t);
-    var data = sh.getDataRange().getValues();
-    var head = data[0].map(String);
+    /* đọc thẳng dữ liệu; chỉ kiểm tra / sửa cấu trúc khi thấy thiếu cột */
+    var sh = sheetOf(SCHEMA[t][0]);
+    var read = function () {
+      var last = t === 'NhatKy' ? sh.getLastRow() : 0;
+      if (last <= 700) return sh.getDataRange().getValues();
+      /* nhật ký dài dần theo thời gian → chỉ đọc 600 dòng cuối */
+      var w = sh.getLastColumn();
+      return sh.getRange(1, 1, 1, w).getValues().concat(sh.getRange(last - 599, 1, 600, w).getValues());
+    };
+    var data = sh ? read() : null, head = data ? data[0].map(String) : [];
+    if (!sh || schemaFields(t).some(function (f) { return head.indexOf(f.k) < 0; })) {
+      sh = ensureSheet(t); SHEETS = null; data = read(); head = data[0].map(String);
+    }
     var types = {};
     schemaFields(t).forEach(function (f) { types[f.k] = f.t; });
     var rows = [], pos = new Map();
@@ -579,6 +599,12 @@ function SheetsAdapter_() {
     return C[t];
   }
 
+  var LOG_HEAD = null;
+  function logCells(sh, r) {
+    if (!LOG_HEAD) LOG_HEAD = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(String);
+    return LOG_HEAD.map(function (k) { return r[k] === undefined || r[k] === null ? '' : String(r[k]); });
+  }
+
   function toCells(c, r) {
     return c.head.map(function (k) {
       var ty = c.types[k];
@@ -595,7 +621,19 @@ function SheetsAdapter_() {
     dirty: function (t, r) { load(t).dirty.add(r); },
     append: function (t, r) { load(t).appended.push(r); },
     rewrite: function (t) { load(t).rewrite = true; },
+    /* ghi nhật ký không cần đọc sheet nhật ký; now = ghi ngay, không chờ khoá */
+    log: function (r, now) {
+      if (!now) { LOGS.push(r); return; }
+      var sh = sheetOf(SCHEMA.NhatKy[0]) || ensureSheet('NhatKy');
+      sh.appendRow(logCells(sh, r));
+    },
     flush: function () {
+      if (LOGS.length) {
+        var ls = sheetOf(SCHEMA.NhatKy[0]) || ensureSheet('NhatKy'), cells = LOGS.map(function (r) { return logCells(ls, r); }), at = ls.getLastRow() + 1;
+        ensureRows(ls, at + cells.length - 1);
+        ls.getRange(at, 1, cells.length, cells[0].length).setValues(cells);
+        LOGS = [];
+      }
       Object.keys(C).forEach(function (t) {
         var c = C[t];
         if (c.rewrite) {

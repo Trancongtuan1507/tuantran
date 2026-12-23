@@ -63,8 +63,9 @@ function createCore(A) {
     return u;
   }
 
-  function log(u, action, table, refId, detail) {
+  function log(u, action, table, refId, detail, now) {
     var row = { id: A.uid(), luc: A.now(), nguoi: u ? u.ten : '', hanhDong: action, bang: table || '', refId: refId || '', chiTiet: String(detail || '').slice(0, 500) };
+    if (A.log) { A.log(row, now); return; }
     A.rows('NhatKy').push(row);
     A.append('NhatKy', row);
   }
@@ -115,7 +116,8 @@ function createCore(A) {
   }
 
   var api = {
-    login: function (username, password) {
+    /* full = trả luôn dữ liệu để khỏi phải gọi máy chủ lần hai */
+    login: function (username, password, full) {
       username = String(username || '').trim().toLowerCase();
       var u = A.rows('NhanVien').filter(function (r) { return r.tenDangNhap && r.tenDangNhap.toLowerCase() === username; })[0];
       if (!u || u.matKhauHash !== hashPw(u.id, password)) throw new Error('Sai tên đăng nhập hoặc mật khẩu.');
@@ -123,8 +125,11 @@ function createCore(A) {
       var token = A.uid() + A.uid() + A.uid();
       try { tokSweep(); } catch (e) { }
       tokPut(token, u.id);
-      A.lock(function () { log(u, 'Đăng nhập', 'NhanVien', u.id, ''); A.flush(); });
-      return { token: token, user: pub(u) };
+      var res = { token: token, user: pub(u) };
+      if (full) res.data = api.loadAll(token);
+      if (A.log) { try { log(u, 'Đăng nhập', 'NhanVien', u.id, '', true); } catch (e) { } }
+      else A.lock(function () { log(u, 'Đăng nhập', 'NhanVien', u.id, ''); A.flush(); });
+      return res;
     },
     session: function (token) { return { user: pub(sessionUser(token)) }; },
     logout: function (token) { if (token) tokDel(token); return true; },

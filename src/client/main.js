@@ -40,11 +40,14 @@ function showLogin(msg) {
       <div class="lang-row"><a href="#" data-lang="vi" class="${S.lang === 'vi' ? 'on' : ''}">Tiếng Việt</a> · <a href="#" data-lang="en" class="${S.lang === 'en' ? 'on' : ''}">English</a></div>
     </div></div>`;
   const go = async () => {
+    const lb = $('#lbtn'); if (lb.disabled) return;
+    const old = lb.textContent; lb.disabled = true; lb.textContent = t('Đang đăng nhập…');
     try {
-      const r = await api('login', $('#lu').value, $('#lp').value);
+      const r = await api('login', $('#lu').value, $('#lp').value, true);
       S.token = r.token; S.user = r.user; setToken(r.token);
-      await loadAll(); S.page = S.user.vaiTro === 'tho' ? 'lichhen' : 'dashboard'; renderShell(); bootAlerts();
-    } catch (e) { fail(e); }
+      if (r.data) useData(r.data); else await loadAll();
+      S.page = S.user.vaiTro === 'tho' ? 'lichhen' : 'dashboard'; renderShell(); bootAlerts();
+    } catch (e) { lb.disabled = false; lb.textContent = old; fail(e); }
   };
   $('#lbtn').onclick = go;
   $('#lp').onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -54,7 +57,9 @@ const LOGO_SM = '__LOGO_SM__', LOGO_LG = '__LOGO_LG__', BUILD = '__BUILD__';
 const logoSVG = () => `<img class="logo" src="${LOGO_SM}" alt="Ngân Kiều Clothing">`;
 
 async function loadAll() {
-  const r = await api('loadAll', S.token);
+  useData(await api('loadAll', S.token));
+}
+function useData(r) {
   S.db = r.tables; S.user = r.user; reindex();
 }
 
@@ -193,9 +198,9 @@ ACT.installApp = async () => {
   fit(); window.addEventListener('resize', fit);
 })();
 async function boot() {
-  const ln = await askLauncher();
-  if (ln && ln.standalone) document.documentElement.classList.add('ios-app');
   let tk = null; try { tk = localStorage.getItem('mk_token'); } catch (e) { }
+  const asked = askLauncher().then(l => { if (l && l.standalone) document.documentElement.classList.add('ios-app'); return l; });
+  const ln = tk ? null : await asked; /* đã có mã đăng nhập thì khỏi chờ */
   if (!tk && ln && ln.token) tk = ln.token;
   if (!tk) tk = await urlToken();
   tellTop({ nk: 'ready' });
