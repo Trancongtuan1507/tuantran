@@ -15,9 +15,11 @@
 <link rel="manifest" href="/tuantran/manifest.webmanifest">
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#9d174d;overflow:hidden;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#fff}
-html,body{overflow:hidden}#app{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) - var(--off,0px));width:100%;height:calc(var(--full,100%) - env(safe-area-inset-top) + var(--off,0px));border:0;background:#fbf5f8}
-#splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 20% 10%,#f472b6 0%,#db2777 38%,#9d174d 78%,#6b0f36 100%);transition:opacity .4s;z-index:2}
+html,body{margin:0;height:100%;background:#fff;overflow:hidden;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#fff}
+/* chỉ vùng thanh giờ / pin có màu hồng, đáy luôn trắng liền với thanh tab */
+#sb{position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:#9d174d;z-index:1}
+#app{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) - var(--off,0px));width:100%;height:calc(var(--full,100%) - env(safe-area-inset-top) + var(--off,0px));border:0;background:#fbf5f8}
+#splash{position:fixed;left:0;right:0;top:0;height:var(--full,100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 20% 10%,#f472b6 0%,#db2777 38%,#9d174d 78%,#6b0f36 100%);transition:opacity .4s;z-index:2}
 #splash img{width:120px;height:120px;border-radius:28px;box-shadow:0 14px 40px rgba(60,0,25,.45)}
 #splash b{font-size:20px}#splash small{opacity:.8}
 .dots{display:flex;gap:6px}.dots i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.4;animation:d 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
@@ -36,6 +38,7 @@ html,body{overflow:hidden}#app{position:fixed;left:0;right:0;top:calc(env(safe-a
 </style>
 </head>
 <body>
+<div id="sb"></div>
 <div id="splash"><img src="icon-180.png" alt=""><b>Ngân Kiều Clothing</b><div class="dots"><i></i><i></i><i></i></div></div>
 <div id="setup"><div class="box">
   <img src="icon-180.png" alt="">

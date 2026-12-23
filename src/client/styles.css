@@ -421,3 +421,12 @@ i.in,.cr-m.in i{background:#0d9488}i.out,.cr-m.out i{background:#ea580c}
   .more>summary{min-height:44px}.ph-t,.ph-add:not(.quick){width:82px;height:82px}.ph-x{width:28px;height:28px;font-size:16px}
   .modal .x{width:44px;height:44px}.li{min-height:52px}
 }
+/* ===== Thanh tab sát đáy, liền một khối trắng như app iPhone ===== */
+@media (max-width:820px){
+  .tabbar,.ios-app .tabbar{left:0;right:0;bottom:0;background:#fff;backdrop-filter:none;border-radius:22px 22px 0 0;box-shadow:0 -1px 0 rgba(190,24,93,.07),0 -6px 24px rgba(80,20,50,.08);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+  .ios-app .tabbar{padding-bottom:28px}
+  .tb-a{min-height:48px;justify-content:center;font-size:11px}.tb-a.on::after{display:none}
+  .tb-fab{margin:-22px 6px 0;border:4px solid #fff;width:60px;height:60px;border-radius:22px;box-shadow:0 4px 14px rgba(190,24,93,.28)}
+  .content{padding-bottom:calc(92px + env(safe-area-inset-bottom))}.ios-app .content{padding-bottom:114px}
+  #toasts{bottom:calc(84px + env(safe-area-inset-bottom))}.ios-app #toasts{bottom:106px}
+}
