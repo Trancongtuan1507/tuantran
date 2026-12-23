@@ -16,7 +16,7 @@
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#9d174d;overflow:hidden;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#fff}
-html,body{overflow:hidden}#app{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) - var(--off,0px));width:100%;height:calc(100% - env(safe-area-inset-top) + var(--off,0px));border:0;background:#fbf5f8}
+html,body{overflow:hidden}#app{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) - var(--off,0px));width:100%;height:calc(var(--full,100%) - env(safe-area-inset-top) + var(--off,0px));border:0;background:#fbf5f8}
 #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 20% 10%,#f472b6 0%,#db2777 38%,#9d174d 78%,#6b0f36 100%);transition:opacity .4s;z-index:2}
 #splash img{width:120px;height:120px;border-radius:28px;box-shadow:0 14px 40px rgba(60,0,25,.45)}
 #splash b{font-size:20px}#splash small{opacity:.8}
@@ -47,6 +47,13 @@ html,body{overflow:hidden}#app{position:fixed;left:0;right:0;top:calc(env(safe-a
 </div></div>
 <script>
 {
+  /* iPhone mở từ màn hình chính: 100% bị hụt đúng bằng thanh trạng thái → lấy chiều cao thật của màn hình để app chạm tới đáy */
+  const full = () => {
+    if (!(navigator.standalone && /iPhone|iPod/.test(navigator.userAgent))) return;
+    const a = Math.max(screen.width, screen.height), b = Math.min(screen.width, screen.height);
+    document.documentElement.style.setProperty('--full', (matchMedia('(orientation: landscape)').matches ? b : a) + 'px');
+  };
+  full(); window.addEventListener('resize', full); window.addEventListener('orientationchange', () => setTimeout(full, 300));
   const ORIGINS = ['https://script.google.com', 'https://script.googleusercontent.com'];
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
   const q = new URLSearchParams(location.search);
